@@ -10,7 +10,7 @@ from contextlib import contextmanager
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 FONT = '/fonts/big-shoulders-stencil-latin-900-normal.woff2'
@@ -40,6 +40,8 @@ SURFACES = {
     # Gloves and sleeves.
     'fabric': dict(color='#363a38', rough=0.86, metal=0, wear=0.25, under='#5a5b55', grain=0.5),
     'leather': dict(color='#4b3a28', rough=0.66, metal=0, wear=0.6, under='#8a7050', grain=0.3),
+    # Plates of the operators: the game gives them the color of the player.
+    'paint': dict(color='#979691', rough=0.5, metal=0, wear=1.5, under='#3c3f41', grain=0.05, art=True),
     'canvas': dict(color='#3b3f39', rough=0.9, metal=0, wear=0.3, under='#6a6a5c', grain=0.55),
 }
 
@@ -55,7 +57,7 @@ class Art:
 
     def __init__(self):
         self.color, self.depth = {}, {}
-        for side in ('left', 'right', 'top', 'rear'):
+        for side in ('left', 'right', 'top', 'rear', 'front'):
             across = self.F if side in ('left', 'right') else self.X
             down = self.F if side == 'top' else self.U
             size = [round((b - a) * self.SCALE) for a, b in (across, down)]
@@ -63,11 +65,13 @@ class Art:
             self.depth[side] = Image.new('L', size, 128)
 
     def place(self, side, a, b):
-        """Both flanks take (forward, up), the top (right, forward), the rear (right, up)."""
+        """Both flanks take (forward, up), the top (right, forward), the rear and the front (right, up)."""
         if side == 'left':
             return (self.F[1] - a) * self.SCALE, (self.U[1] - b) * self.SCALE
         if side == 'right':
             return (a - self.F[0]) * self.SCALE, (self.U[1] - b) * self.SCALE
+        if side == 'front':
+            return (self.X[1] - a) * self.SCALE, (self.U[1] - b) * self.SCALE
         return (a - self.X[0]) * self.SCALE, ((self.F if side == 'top' else self.U)[1] - b) * self.SCALE
 
     def sides(self, side):
@@ -377,6 +381,64 @@ class Gun:
         self.plate('steel', trigger, 0.008, bevel=0.0015)
 
 
+# Around the grip, then under a handguard whose middle is the origin.
+RIGHT_HAND = [
+    [((0.018, -0.180, -0.078), 0.026), ((0.034, -0.120, -0.060), 0.021), ((0.040, -0.064, -0.050), 0.0125)],
+    [((0.018, -0.180, -0.078), 0.026), ((0.036, -0.120, -0.078), 0.022), ((0.043, -0.070, -0.076), 0.0130)],
+    [((0.018, -0.180, -0.080), 0.026), ((0.034, -0.124, -0.094), 0.021), ((0.042, -0.080, -0.101), 0.0125)],
+    [((0.016, -0.180, -0.082), 0.025), ((0.028, -0.132, -0.106), 0.020), ((0.039, -0.092, -0.124), 0.0115)],
+    [((0.040, -0.064, -0.050), 0.0125), ((0.034, -0.016, -0.050), 0.0112), ((0.021, 0.011, -0.058), 0.0104), ((0.003, 0.021, -0.062), 0.0096)],
+    [((0.043, -0.070, -0.076), 0.0130), ((0.037, -0.026, -0.082), 0.0116), ((0.012, -0.009, -0.087), 0.0110), ((-0.016, -0.014, -0.089), 0.0104), ((-0.029, -0.034, -0.090), 0.0100)],
+    [((0.042, -0.080, -0.101), 0.0125), ((0.037, -0.037, -0.106), 0.0114), ((0.012, -0.021, -0.111), 0.0108), ((-0.016, -0.026, -0.112), 0.0102), ((-0.029, -0.046, -0.112), 0.0098)],
+    [((0.039, -0.092, -0.124), 0.0115), ((0.034, -0.050, -0.130), 0.0104), ((0.011, -0.036, -0.134), 0.0098), ((-0.014, -0.041, -0.134), 0.0094), ((-0.026, -0.058, -0.133), 0.0090)],
+    [((0.014, -0.176, -0.072), 0.024), ((-0.008, -0.134, -0.052), 0.0175), ((-0.029, -0.096, -0.040), 0.0140), ((-0.034, -0.060, -0.036), 0.0122), ((-0.032, -0.030, -0.038), 0.0106)],
+]
+LEFT_HAND = [
+    [((-0.050, -0.110, -0.052), 0.026), ((-0.028, -0.040, -0.034), 0.021), ((0.002, 0.046, -0.022), 0.0130)],
+    [((-0.050, -0.110, -0.052), 0.026), ((-0.022, -0.044, -0.036), 0.022), ((0.008, 0.021, -0.024), 0.0132)],
+    [((-0.048, -0.112, -0.054), 0.026), ((-0.016, -0.054, -0.036), 0.021), ((0.008, -0.004, -0.024), 0.0126)],
+    [((-0.046, -0.114, -0.054), 0.025), ((-0.012, -0.064, -0.034), 0.020), ((0.004, -0.028, -0.022), 0.0116)],
+    [((0.002, 0.046, -0.022), 0.0130), ((0.036, 0.058, -0.014), 0.0114), ((0.043, 0.060, 0.014), 0.0106), ((0.034, 0.058, 0.032), 0.0098)],
+    [((0.008, 0.021, -0.024), 0.0132), ((0.040, 0.031, -0.015), 0.0116), ((0.046, 0.034, 0.016), 0.0108), ((0.036, 0.033, 0.036), 0.0100)],
+    [((0.008, -0.004, -0.024), 0.0126), ((0.040, 0.005, -0.015), 0.0114), ((0.046, 0.008, 0.015), 0.0106), ((0.036, 0.008, 0.034), 0.0098)],
+    [((0.004, -0.028, -0.022), 0.0116), ((0.036, -0.021, -0.013), 0.0104), ((0.042, -0.018, 0.012), 0.0098), ((0.033, -0.018, 0.028), 0.0090)],
+    [((-0.050, -0.104, -0.046), 0.024), ((-0.044, -0.056, -0.022), 0.0178), ((-0.045, -0.014, 0.000), 0.0142), ((-0.044, 0.022, 0.014), 0.0124), ((-0.040, 0.050, 0.022), 0.0106)],
+]
+
+
+def limb(chains, matrix, voxel=0.0019, keep=0.12, folds=(130, 0.0011)):
+    """Rounded union of fingers and palm: each chain holds points with their thickness."""
+    union = bmesh.new()
+    for chain in chains:
+        for (p, r), (q, s) in zip(chain, chain[1:]):
+            p, q = Vector(p), Vector(q)
+            steps = max(2, math.ceil((q - p).length / (voxel / 0.475)))
+            for i in range(steps + 1):
+                t = i / steps
+                place = Matrix.Translation(p.lerp(q, t))
+                bmesh.ops.create_icosphere(union, subdivisions=2, radius=r + (s - r) * t, matrix=place)
+    data = bpy.data.meshes.new('hand')
+    union.to_mesh(data)
+    union.free()
+    thing = bpy.data.objects.new('hand', data)
+    bpy.context.collection.objects.link(thing)
+    for kind, settings in (
+        ('REMESH', dict(mode='VOXEL', voxel_size=voxel)),
+        ('SMOOTH', dict(factor=0.6, iterations=7)),
+        ('DECIMATE', dict(ratio=keep)),
+    ):
+        tool = thing.modifiers.new(kind.lower(), kind)
+        for key, value in settings.items():
+            setattr(tool, key, value)
+    data = bpy.data.meshes.new_from_object(thing.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(thing, do_unlink=True)
+    for vertex in data.vertices:
+        # Creases of thick cloth.
+        vertex.co += vertex.normal * noise.noise(vertex.co * folds[0]) * folds[1]
+    data.transform(matrix)
+    return data
+
+
 # Materials
 
 
@@ -448,39 +510,41 @@ def surface(name):
     return bpy.data.materials.get(name) or bpy.data.materials.new(name)
 
 
-def wire_materials(art):
+def wire_materials(art, size=1.0):
+    """`size`: how much larger than on a weapon the wear is."""
     images = art.images() if art else {}
     for name, spec in SURFACES.items():
         made = bpy.data.materials.get(name)
         if made:
-            _wire(made, spec, images)
+            _wire(made, spec, images, size)
 
 
-def _wire(made, spec, images):
+def _wire(made, spec, images, size):
     made.use_nodes = True
     made.node_tree.nodes.clear()
     n = Nodes(made.node_tree)
     place = n.add('TexCoord').outputs['Object']
+    spots_at = n.add('Mapping', None, Vector=place, Scale=(1 / size,) * 3).outputs[0]
     geometry = n.add('NewGeometry')
     flat = geometry.outputs['True Normal']
     clean = spec.get('clean', False)
 
-    large = n.noise(place, 17)
-    fine = n.noise(place, 160, 6)
-    scratches = n.noise(place, 1, 3, (420, 26, 420))
+    large = n.noise(spots_at, 17)
+    fine = n.noise(spots_at, 160, 6)
+    scratches = n.noise(spots_at, 1, 3, (420, 26, 420))
 
     # Edges: where a rounded normal leaves the real one, but not in inner corners.
-    rounded = n.add('Bevel', {'samples': 8}, Radius=0.0055).outputs[0]
+    rounded = n.add('Bevel', {'samples': 8}, Radius=0.0055 * size).outputs[0]
     dot = n.add('VectorMath', {'operation': 'DOT_PRODUCT'}, _0=rounded, _1=flat).outputs['Value']
-    near = n.add('AmbientOcclusion', {'samples': 4}, Distance=0.007).outputs['AO']
+    near = n.add('AmbientOcclusion', {'samples': 4}, Distance=0.007 * size).outputs['AO']
     edge = n.math('MULTIPLY', n.ramp(dot, 0.990, 0.925), n.ramp(near, 0.72, 0.95))
     rubbed = n.ramp(n.math('ADD', n.math('MULTIPLY', large, 0.7), n.math('MULTIPLY', fine, 0.5)), 0.72, 0.5)
-    chips = n.math('MULTIPLY', n.ramp(n.noise(place, 46, 8), 0.63, 0.66), n.ramp(large, 0.42, 0.58))
+    chips = n.math('MULTIPLY', n.ramp(n.noise(spots_at, 46, 8), 0.63, 0.66), n.ramp(large, 0.42, 0.58))
     streaks = n.math('MULTIPLY', n.ramp(scratches, 0.70, 0.76), n.ramp(large, 0.5, 0.62))
     wear = n.math('MULTIPLY', edge, n.blend(spec['wear'], 0.0, n.math('ADD', rubbed, 0.35)), True)
     wear = n.math('MAXIMUM', wear, n.math('MULTIPLY', n.math('MAXIMUM', chips, streaks), 0.75 * spec['wear']))
 
-    wide = n.add('AmbientOcclusion', {'samples': 4}, Distance=0.035).outputs['AO']
+    wide = n.add('AmbientOcclusion', {'samples': 4}, Distance=0.035 * size).outputs['AO']
     dirt = n.math('MULTIPLY', n.ramp(wide, 0.92, 0.35), n.ramp(fine, 0.25, 0.6, 0.55, 1.0))
 
     color = (*rgb(spec['color']), 1)
@@ -499,6 +563,7 @@ def _wire(made, spec, images):
             'right': (forward, up, n.ramp(normal[0], 0.6, 0.75)),
             'top': (right, forward, n.ramp(normal[2], 0.6, 0.75)),
             'rear': (right, up, n.ramp(normal[1], -0.6, -0.75)),
+            'front': (n.math('SUBTRACT', 1.0, right), up, n.ramp(normal[1], 0.6, 0.75)),
         }
         depth = 0.0
         for side, (s, t, faces) in spots.items():
@@ -524,7 +589,7 @@ def _wire(made, spec, images):
     is_metallic = spec['under'] not in ('#4a4d4f', '#303234') and spec['wear'] > 0 and spec['grain'] < 0.2
     metal = n.blend(bare, float(spec['metal']), 0.8 if is_metallic else float(spec['metal']))
     metal = n.math('MULTIPLY', metal, n.math('SUBTRACT', 1.0, n.math('MULTIPLY', dirt, 0.7)))
-    open_sky = n.add('AmbientOcclusion', {'samples': 6}, Distance=0.11).outputs['AO']
+    open_sky = n.add('AmbientOcclusion', {'samples': 6}, Distance=0.11 * size).outputs['AO']
 
     height = n.math('SUBTRACT', height, n.math('MULTIPLY', n.ramp(wear, 0.3, 0.6) if not clean else 0.0, 0.00012))
     bump = n.add('Bump', None, Height=height, Strength=1.0, Distance=1.0).outputs[0]

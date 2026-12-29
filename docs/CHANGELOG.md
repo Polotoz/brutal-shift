@@ -4,6 +4,13 @@
 
 - FOUNDRY and COOLING of SECTOR 09 are modelled in Blender, like the reactor chamber: a burning furnace, molten metal under
   the floor and a casting crane; tiled walls, coolant tanks and evaporators. A map can have several modelled rooms. `pnpm room [samples] [room...]` builds only some of them.
+- TRANSFER of SECTOR 09 is modelled too: freight containers, a siding, rolling doors, a monorail hoist, the coils of the
+  teleporter gate and what is left of the bridge.
+- Other players and bots are operators in heavy suits, modelled in Blender: a welder, a diver and a miner in a gas mask.
+  Armor, visor and lamps have the color of the player. They run, strafe, jump, land and aim with both hands on the weapon.
+- Doors between modelled rooms: half of their frame was black.
+- Maps open faster: about 1.2 s less at startup on the reference computer. The generated textures are the same, made three
+  times faster, and the sounds are made while the map arrives.
 - HIGH uses FXAA instead of MSAA: about 10 ms less per frame on integrated graphics. MSAA remains a custom choice.
 - The server stops with an explanation when its port is taken. `pnpm lan` says when WSL hides the party from other computers.
 

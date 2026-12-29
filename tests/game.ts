@@ -25,7 +25,8 @@ export async function openGame(page: Page, path = '/', nickname = 'OPERATOR'): P
     localStorage.setItem('brutal-shift.settings', JSON.stringify(cheapest))
   }, nickname)
   await page.goto(path)
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 60_000 })
+  // 18 s alone without a GPU, but a second player loads while the first one and another test are drawn.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120_000 })
   await waitForSmoothFrames(page)
   return problems
 }

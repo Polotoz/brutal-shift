@@ -18,7 +18,7 @@ import { RemotePlayers } from './remotePlayers.ts'
 import { KeyLight } from './shadowedLight.ts'
 import { setGrading } from './toneMapping.ts'
 import { ViewModel, type ViewModelOptions } from './viewModel.ts'
-import { Arsenal } from './weaponModels.ts'
+import { Arsenal, OPERATORS } from './weaponModels.ts'
 
 const MAX_PIXEL_RATIO = 2
 const FOG_COLOR = '#15181a'
@@ -83,7 +83,7 @@ export class Renderer {
     this.props = new PropMaterials(Math.min(8, this.gl.capabilities.getMaxAnisotropy()))
     this.arsenal = new Arsenal(this.props.glow)
     this.combatEffects = new CombatEffects(this.props)
-    this.remotePlayers = new RemotePlayers(this.props, this.arsenal)
+    this.remotePlayers = new RemotePlayers(this.arsenal)
     this.flags = new Flags(this.props)
     this.scene.add(this.combatEffects.group, this.remotePlayers.group, this.flags.group)
 
@@ -136,7 +136,7 @@ export class Renderer {
 
     await this.gl.compileAsync(this.scene, this.camera)
     await this.gl.compileAsync(this.viewModel.scene, this.viewModel.camera)
-    this.warmUp(map)
+    this.warmUp(map, arena)
     if (!old) return
     // Only now: the shaders both maps use were kept alive.
     old.effects.dispose()
@@ -152,7 +152,7 @@ export class Renderer {
    * Draws every transient effect and every weapon once. Drivers finish compiling shaders at the first
    * draw, which would otherwise freeze the game for 100 to 250 ms on the first shots.
    */
-  private warmUp({ spawns }: MapDefinition): void {
+  private warmUp({ spawns }: MapDefinition, { group: arena }: Arena): void {
     const [x, y, z] = spawns[0]!.position
     const yaw = degreesToRadians(spawns[0]!.yaw)
     const direction = { x: -Math.sin(yaw), y: 0, z: -Math.cos(yaw) }
@@ -162,9 +162,18 @@ export class Renderer {
     const still = { yaw: 0, pitch: 0 }
     this.firstPerson = true
     const pose = { position: { ...position, y }, velocity: vec3(), yaw: 0, pitch: 0, grounded: true }
-    this.remotePlayers.update(0, [
-      { id: '', name: 'OPERATOR', seat: 0, team: null, connected: true, weapon: 'riveter', pose },
-    ])
+    this.remotePlayers.update(
+      0,
+      OPERATORS.map((id, seat) => ({
+        id,
+        name: id,
+        seat,
+        team: null,
+        connected: true,
+        weapon: 'riveter',
+        pose,
+      })),
+    )
     for (const weapon of WEAPON_IDS) {
       this.combatEffects.showEverything(new THREE.Vector3().copy(position))
       const projectile = { id: 0, weapon, position, direction, speed: 0, age: 1 }
@@ -175,7 +184,10 @@ export class Renderer {
       this.viewModel.fire(weapon)
       this.viewModel.update(1e-3, weapon, still, 0, true)
       this.render(0, true)
+      // Once is enough for the map itself.
+      arena.visible = false
     }
+    arena.visible = true
     this.firstPerson = false
     this.viewModel.reset()
     this.remotePlayers.update(0, [])

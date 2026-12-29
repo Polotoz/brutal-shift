@@ -1,5 +1,5 @@
 /**
- * Builds the weapons and the gloves of the player: shapes and textures in Blender, then compression.
+ * Builds the weapons, the gloves of the player and the operators: shapes and textures in Blender, then compression.
  * Usage: pnpm weapons [riveter|...|hands...]. Needs the Docker image of `art/blender`. See docs/VISUAL_PIPELINE.md.
  * `SIZE=1024 SAMPLES=4 pnpm weapons` is a quick draft.
  */
@@ -15,12 +15,15 @@ import { meshopt, prune, simplify, weld } from '@gltf-transform/functions'
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 import { WEAPON_IDS } from '../packages/shared/src/index.ts'
 
-const NAMES = [...WEAPON_IDS, 'hands'] as const
+const OPERATORS = ['foreman', 'diver', 'lampman'] as const
+const NAMES = [...WEAPON_IDS, 'hands', ...OPERATORS] as const
 type Name = (typeof NAMES)[number]
 /** At once. Each one uses three threads. */
 const WORKERS = 2
 /** Share of the triangles kept for weapons on the floor or in the hands of others. */
 const FAR_RATIO = 0.12
+/** Operators have a single model: nobody sees one from as close as their own weapon. */
+const OPERATOR_RATIO = 0.17
 
 const { SIZE = '2048', SAMPLES = '8' } = process.env
 const asked = process.argv.slice(2)
@@ -68,12 +71,13 @@ async function build(name: Name): Promise<void> {
   }
 }
 
-/** The model for close views and, for weapons, a lighter one in its own file. */
+/** The model for close views and, for weapons, a lighter one in its own file. Operators only have the lighter one. */
 async function compress(name: Name): Promise<void> {
   const io = new NodeIO()
     .registerExtensions(ALL_EXTENSIONS)
     .registerDependencies({ 'meshopt.encoder': MeshoptEncoder })
-  for (const isFar of name === 'hands' ? [false] : [false, true]) {
+  const isOperator = OPERATORS.some((each) => each === name)
+  for (const isFar of name === 'hands' ? [false] : isOperator ? [true] : [false, true]) {
     const model = await io.read(join(work, `${name}.glb`))
     model.setLogger(new Logger(Logger.Verbosity.ERROR))
     // Read by the game: where the shots leave from, and where the left hand holds.
@@ -83,7 +87,15 @@ async function compress(name: Name): Promise<void> {
       .setExtras(JSON.parse(readFileSync(join(work, `${name}.json`), 'utf8')) as Record<string, unknown>)
     await model.transform(
       weld(),
-      ...(isFar ? [simplify({ simplifier: MeshoptSimplifier, ratio: FAR_RATIO, error: 0.02 })] : []),
+      ...(isFar
+        ? [
+            simplify({
+              simplifier: MeshoptSimplifier,
+              ratio: isOperator ? OPERATOR_RATIO : FAR_RATIO,
+              error: isOperator ? 0.006 : 0.02,
+            }),
+          ]
+        : []),
       prune({ keepAttributes: true }),
       meshopt({ encoder: MeshoptEncoder, quantizePosition: 14, quantizeTexcoord: 14, quantizeNormal: 10 }),
     )

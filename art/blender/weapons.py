@@ -1,6 +1,6 @@
-"""The six weapons and the gloves of the player. Started by `pnpm weapons`, inside the Docker image of this folder.
+"""The six weapons, the gloves of the player and the operators. Started by `pnpm weapons`, inside the Docker image of this folder.
 
-Usage: python weapons.py <output folder> <weapon|hands> [--size 2048] [--samples 8] [--preview]
+Usage: python weapons.py <output folder> <weapon|hands|operator> [--size 2048] [--samples 8] [--preview]
 """
 
 import argparse
@@ -20,6 +20,8 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).parent))
 import weapon_kit
 from weapon_kit import Gun
+
+import operators
 
 # Where each weapon sits in front of the camera, from apps/client/src/rendering/viewModel.ts: only for previews.
 REST = (0.2, 0.62, -0.215)
@@ -490,41 +492,6 @@ def foundry(g):
 # Gloves
 
 
-def limb(chains, matrix):
-    """Rounded union of fingers and palm: each chain holds points with their thickness."""
-    from mathutils import noise
-
-    union = weapon_kit.bmesh.new()
-    for chain in chains:
-        for (p, r), (q, s) in zip(chain, chain[1:]):
-            p, q = Vector(p), Vector(q)
-            steps = max(2, math.ceil((q - p).length / 0.004))
-            for i in range(steps + 1):
-                t = i / steps
-                place = weapon_kit.Matrix.Translation(p.lerp(q, t))
-                weapon_kit.bmesh.ops.create_icosphere(union, subdivisions=2, radius=r + (s - r) * t, matrix=place)
-    data = bpy.data.meshes.new('hand')
-    union.to_mesh(data)
-    union.free()
-    thing = bpy.data.objects.new('hand', data)
-    bpy.context.collection.objects.link(thing)
-    for kind, settings in (
-        ('REMESH', dict(mode='VOXEL', voxel_size=0.0019)),
-        ('SMOOTH', dict(factor=0.6, iterations=7)),
-        ('DECIMATE', dict(ratio=0.12)),
-    ):
-        tool = thing.modifiers.new(kind.lower(), kind)
-        for key, value in settings.items():
-            setattr(tool, key, value)
-    data = bpy.data.meshes.new_from_object(thing.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    bpy.data.objects.remove(thing, do_unlink=True)
-    for vertex in data.vertices:
-        # Creases of thick cloth.
-        vertex.co += vertex.normal * noise.noise(vertex.co * 130) * 0.0011
-    data.transform(matrix)
-    return data
-
-
 def sleeve(g, start, toward, length=0.5):
     """Cuff with its strap, then a forearm in folded canvas."""
     start, way = Vector(start), (Vector(toward) - Vector(start)).normalized()
@@ -546,35 +513,13 @@ def sleeve(g, start, toward, length=0.5):
 
 def hands(g):
     """Both hands: the right one around the grip, the left one under a handguard whose middle is the origin."""
-    right = [
-        [((0.018, -0.180, -0.078), 0.026), ((0.034, -0.120, -0.060), 0.021), ((0.040, -0.064, -0.050), 0.0125)],
-        [((0.018, -0.180, -0.078), 0.026), ((0.036, -0.120, -0.078), 0.022), ((0.043, -0.070, -0.076), 0.0130)],
-        [((0.018, -0.180, -0.080), 0.026), ((0.034, -0.124, -0.094), 0.021), ((0.042, -0.080, -0.101), 0.0125)],
-        [((0.016, -0.180, -0.082), 0.025), ((0.028, -0.132, -0.106), 0.020), ((0.039, -0.092, -0.124), 0.0115)],
-        [((0.040, -0.064, -0.050), 0.0125), ((0.034, -0.016, -0.050), 0.0112), ((0.021, 0.011, -0.058), 0.0104), ((0.003, 0.021, -0.062), 0.0096)],
-        [((0.043, -0.070, -0.076), 0.0130), ((0.037, -0.026, -0.082), 0.0116), ((0.012, -0.009, -0.087), 0.0110), ((-0.016, -0.014, -0.089), 0.0104), ((-0.029, -0.034, -0.090), 0.0100)],
-        [((0.042, -0.080, -0.101), 0.0125), ((0.037, -0.037, -0.106), 0.0114), ((0.012, -0.021, -0.111), 0.0108), ((-0.016, -0.026, -0.112), 0.0102), ((-0.029, -0.046, -0.112), 0.0098)],
-        [((0.039, -0.092, -0.124), 0.0115), ((0.034, -0.050, -0.130), 0.0104), ((0.011, -0.036, -0.134), 0.0098), ((-0.014, -0.041, -0.134), 0.0094), ((-0.026, -0.058, -0.133), 0.0090)],
-        [((0.014, -0.176, -0.072), 0.024), ((-0.008, -0.134, -0.052), 0.0175), ((-0.029, -0.096, -0.040), 0.0140), ((-0.034, -0.060, -0.036), 0.0122), ((-0.032, -0.030, -0.038), 0.0106)],
-    ]
-    left = [
-        [((-0.050, -0.110, -0.052), 0.026), ((-0.028, -0.040, -0.034), 0.021), ((0.002, 0.046, -0.022), 0.0130)],
-        [((-0.050, -0.110, -0.052), 0.026), ((-0.022, -0.044, -0.036), 0.022), ((0.008, 0.021, -0.024), 0.0132)],
-        [((-0.048, -0.112, -0.054), 0.026), ((-0.016, -0.054, -0.036), 0.021), ((0.008, -0.004, -0.024), 0.0126)],
-        [((-0.046, -0.114, -0.054), 0.025), ((-0.012, -0.064, -0.034), 0.020), ((0.004, -0.028, -0.022), 0.0116)],
-        [((0.002, 0.046, -0.022), 0.0130), ((0.036, 0.058, -0.014), 0.0114), ((0.043, 0.060, 0.014), 0.0106), ((0.034, 0.058, 0.032), 0.0098)],
-        [((0.008, 0.021, -0.024), 0.0132), ((0.040, 0.031, -0.015), 0.0116), ((0.046, 0.034, 0.016), 0.0108), ((0.036, 0.033, 0.036), 0.0100)],
-        [((0.008, -0.004, -0.024), 0.0126), ((0.040, 0.005, -0.015), 0.0114), ((0.046, 0.008, 0.015), 0.0106), ((0.036, 0.008, 0.034), 0.0098)],
-        [((0.004, -0.028, -0.022), 0.0116), ((0.036, -0.021, -0.013), 0.0104), ((0.042, -0.018, 0.012), 0.0098), ((0.033, -0.018, 0.028), 0.0090)],
-        [((-0.050, -0.104, -0.046), 0.024), ((-0.044, -0.056, -0.022), 0.0178), ((-0.045, -0.014, 0.000), 0.0142), ((-0.044, 0.022, 0.014), 0.0124), ((-0.040, 0.050, 0.022), 0.0106)],
-    ]
     # `body` holds the right hand and `slide` the left one.
     for group, chains, wrist, elbow, away in (
-        ('body', right, (0.017, -0.190, -0.080), (0.110, -0.560, -0.270), (1, -0.35, 0.25)),
-        ('slide', left, (-0.052, -0.118, -0.056), (-0.300, -0.560, -0.330), (-0.55, -0.1, -0.85)),
+        ('body', weapon_kit.RIGHT_HAND, (0.017, -0.190, -0.080), (0.110, -0.560, -0.270), (1, -0.35, 0.25)),
+        ('slide', weapon_kit.LEFT_HAND, (-0.052, -0.118, -0.056), (-0.300, -0.560, -0.330), (-0.55, -0.1, -0.85)),
     ):
         with g.on(group):
-            glove = g._finish('fabric', limb(chains, g.matrix), 180)
+            glove = g._finish('fabric', weapon_kit.limb(chains, g.matrix), 180)
             tips = [Vector(chain[-1][0]) for chain in chains[4:]]
             glove.data.materials.append(weapon_kit.surface('leather'))
             for face in glove.data.polygons:
@@ -599,7 +544,7 @@ WEAPONS = dict(riveter=riveter, demolisher=demolisher, lancer=lancer, breacher=b
 
 parser = argparse.ArgumentParser()
 parser.add_argument('output', type=Path)
-parser.add_argument('name', choices=[*WEAPONS, 'hands'])
+parser.add_argument('name', choices=[*WEAPONS, 'hands', *operators.OPERATORS])
 parser.add_argument('--size', type=int, default=2048)
 parser.add_argument('--samples', type=int, default=8)
 parser.add_argument('--threads', type=int, default=3)
@@ -673,14 +618,20 @@ def save(pixels, kind):
 
 prepare()
 options.output.mkdir(parents=True, exist_ok=True)
-gun = Gun()
-if options.name == 'hands':
+is_operator = options.name in operators.OPERATORS
+gun = operators.Suit() if is_operator else Gun()
+if is_operator:
+    operators.OPERATORS[options.name](gun)
+elif options.name == 'hands':
     hands(gun)
 else:
     WEAPONS[options.name](gun)
     gun.grip()
-weapon_kit.wire_materials(gun.art)
+weapon_kit.wire_materials(gun.art, 2.2 if is_operator else 1)
 log('shaped')
+if options.preview and is_operator:
+    operators.preview(options, log)
+    sys.exit()
 if options.preview:
     if options.name != 'hands':
         # The hands, as the game will place them.
@@ -692,6 +643,8 @@ if options.preview:
     preview(gun)
     sys.exit()
 
+# Bones first: joining parts loses nothing, but Blender leaves edit mode on the active object.
+rig = gun.armature() if is_operator else None
 groups = {key: weapon_kit.join(parts, key) for key, parts in gun.parts.items() if parts}
 for thing in groups.values():
     tool = thing.modifiers.new('triangles', 'TRIANGULATE')
@@ -705,11 +658,16 @@ log(f"unwrapped, triangles: { {key: len(thing.data.polygons) for key, thing in g
 for kind, pixels in weapon_kit.bake(textured, options.size, options.samples, log).items():
     save(pixels, kind)
 for key, thing in groups.items():
+    if rig:
+        thing.parent = rig
+        thing.modifiers.new('bones', 'ARMATURE').object = rig
     thing.select_set(True)
     if key != 'glow':
         thing.data.materials.clear()
         thing.data.materials.append(bpy.data.materials.new('baked'))
         thing.data.polygons.foreach_set('material_index', [0] * len(thing.data.polygons))
+if rig:
+    rig.select_set(True)
 bpy.ops.export_scene.gltf(
     filepath=str((options.output / f'{options.name}.glb').resolve()),
     export_format='GLB',

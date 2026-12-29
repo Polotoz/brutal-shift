@@ -3,11 +3,12 @@ import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
+import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { createTextureLoader, limitSize } from './textureLoader.ts'
 
 /*
  * Original weapons, modelled in art/blender/weapons.py, in meters. They point toward -Z, with the grip near the origin.
- * See docs/VISUAL_PIPELINE.md.
+ * Operators, the players seen by others, come from operators.py. See docs/VISUAL_PIPELINE.md.
  */
 
 export interface WeaponModel {
@@ -29,22 +30,31 @@ export const WEAPON_GLOW: Record<WeaponId, string> = {
   foundry: '#ffc22e',
 }
 
-/** Weapons of the arena are not in the lightmap and must stand out. */
+export const OPERATORS = ['foreman', 'diver', 'lampman'] as const
+export type OperatorId = (typeof OPERATORS)[number]
+
+/** What moves in the arena is not in the lightmap and must stand out. */
 const ARENA_BRIGHTNESS = 2.4
+/** Dark clothes would get lost in dark halls. */
+const OPERATOR_BRIGHTNESS = 4.2
 const TEXTURES = ['color', 'normal', 'orm'] as const
 
 type Detail = 'near' | 'far'
-type Name = WeaponId | 'hands'
+type Name = WeaponId | OperatorId | 'hands'
+/** Models which others see. */
+const FAR_NAMES = [...WEAPON_IDS, ...OPERATORS]
+const isOperator = (name: Name): boolean => OPERATORS.some((each) => each === name)
 
-/** Models and materials of the weapons, shared by everyone who holds one. */
+/** Models and materials of the weapons and of the operators, shared by everyone. */
 export class Arsenal {
   private readonly scenes = new Map<string, THREE.Group>()
   private readonly materials = new Map<string, THREE.MeshStandardMaterial>()
-  private readonly normalMaps = new Map<Name, THREE.CompressedTexture>()
+  private readonly normalMaps = new Map<string, THREE.CompressedTexture>()
   private readonly mipmaps = new Map<THREE.CompressedTexture, THREE.CompressedTextureMipmap[]>()
-  private readonly glow: THREE.Material
+  private readonly glow: THREE.MeshBasicMaterial
+  private readonly glows = new Map<string, THREE.MeshBasicMaterial>()
 
-  constructor(glow: THREE.Material) {
+  constructor(glow: THREE.MeshBasicMaterial) {
     this.glow = glow
   }
 
@@ -54,8 +64,8 @@ export class Arsenal {
     const anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy())
     try {
       await Promise.all(
-        [...WEAPON_IDS, 'hands' as const].map(async (name) => {
-          const details: Detail[] = name === 'hands' ? ['near'] : ['near', 'far']
+        [...FAR_NAMES, 'hands' as const].map(async (name) => {
+          const details: Detail[] = name === 'hands' ? ['near'] : isOperator(name) ? ['far'] : ['near', 'far']
           await Promise.all([
             this.loadMaterials(name, textures, anisotropy),
             ...details.map(async (detail) => {
@@ -86,23 +96,58 @@ export class Arsenal {
     return { right: this.part('hands', 'near', 'body'), left }
   }
 
+  /** A player seen by others: painted plates and lights in their color. Its bones have names. */
+  createOperator(id: OperatorId, color: string): THREE.Group {
+    const root = clone(this.scenes.get(`${id} far`)!) as THREE.Group
+    const body = this.materials.get(`${id} far`)!
+    const materials = { body, slide: this.painted(id, color), glow: this.glowing(color) }
+    for (const [name, material] of Object.entries(materials)) {
+      const mesh = root.getObjectByName(name)
+      if (!(mesh instanceof THREE.SkinnedMesh)) throw new Error(`The model of ${id} has no ${name}.`)
+      mesh.material = material
+      mesh.castShadow = name !== 'glow'
+      // Whatever the pose.
+      mesh.frustumCulled = false
+    }
+    return root
+  }
+
+  /** Kept: there are as many as colors of players. */
+  private painted(id: OperatorId, color: string): THREE.MeshStandardMaterial {
+    const key = `${id} far ${color}`
+    let material = this.materials.get(key)
+    if (!material) {
+      material = this.materials.get(`${id} far`)!.clone()
+      material.color.multiply(new THREE.Color(color))
+      this.materials.set(key, material)
+    }
+    return material
+  }
+
+  private glowing(color: string): THREE.MeshBasicMaterial {
+    let material = this.glows.get(color)
+    if (!material) {
+      material = this.glow.clone()
+      material.color.multiply(new THREE.Color(color))
+      this.glows.set(color, material)
+    }
+    return material
+  }
+
   /** What metals reflect in the arena. The weapon in hand has its own scene, with its own reflections. */
   setEnvironment(texture: THREE.Texture): void {
-    for (const id of WEAPON_IDS) {
-      const material = this.materials.get(`${id} far`)!
+    for (const [key, material] of this.materials) {
+      if (!key.includes(' far')) continue
       material.envMap = texture
       material.needsUpdate = true
     }
   }
 
   setSurfaceDetail(enabled: boolean): void {
-    for (const [name, normalMap] of this.normalMaps) {
-      for (const detail of ['near', 'far']) {
-        const material = this.materials.get(`${name} ${detail}`)!
-        if ((material.normalMap !== null) === enabled) continue
-        material.normalMap = enabled ? normalMap : null
-        material.needsUpdate = true
-      }
+    for (const [key, material] of this.materials) {
+      if ((material.normalMap !== null) === enabled) continue
+      material.normalMap = enabled ? this.normalMaps.get(key.split(' ')[0]!)! : null
+      material.needsUpdate = true
     }
   }
 
@@ -141,7 +186,7 @@ export class Arsenal {
       metalness: 1,
     })
     const far = near.clone()
-    far.color.setScalar(ARENA_BRIGHTNESS)
+    far.color.setScalar(isOperator(name) ? OPERATOR_BRIGHTNESS : ARENA_BRIGHTNESS)
     this.materials.set(`${name} near`, near).set(`${name} far`, far)
   }
 }

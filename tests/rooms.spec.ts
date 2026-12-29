@@ -5,6 +5,8 @@ test('two players meet with an invitation, see each other and part', async ({ pa
   // Two arenas drawn at once without a GPU.
   test.slow()
   await host.getByRole('button', { name: /CREATE ROOM/ }).click()
+  // SECTOR 09 twice at once is too slow without a GPU.
+  await host.getByRole('dialog').getByRole('button', { name: 'SILO 12' }).click()
   await host.getByRole('button', { name: 'OPEN THE ROOM' }).click()
   const status = host.locator('.hud-room')
   await expectRoom(host, /ROOM [A-Z2-9]{5} \/ 1 PLAYER \//)

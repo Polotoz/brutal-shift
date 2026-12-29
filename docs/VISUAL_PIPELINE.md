@@ -1,6 +1,6 @@
 # Visual pipeline
 
-How the modelled rooms of SECTOR 09 (reactor chamber, FOUNDRY, COOLING) and the weapons are made and drawn. The reactor
+How the modelled rooms of SECTOR 09 (reactor chamber, FOUNDRY, COOLING, TRANSFER) and the weapons are made and drawn. The reactor
 chamber is the quality reference for the rest of the game: every other room still uses the older generated look.
 
 ## Principle
@@ -62,12 +62,14 @@ The six weapons and the gloves are modelled in code, then every surface is baked
 | ------------------------------------------------------- | ----------------------------------------------------------------- |
 | `art/blender/weapon_kit.py`                             | Surfaces with worn edges and dirt, shapes, painted markings, bake |
 | `art/blender/weapons.py`                                | The weapons and the hands                                         |
+| `art/blender/operators.py`                              | The three operators other players look like, with their bones     |
 | `scripts/build-weapons.ts`                              | Runs Blender, compresses models, makes the simplified ones        |
 | `apps/client/public/assets/weapons`                     | What the game downloads                                           |
 | `apps/client/src/rendering/{weaponModels,viewModel}.ts` | Loading, materials, weapon in hand                                |
 | `apps/client/src/rendering/floorLight.ts`               | Color of the baked light under the player, which tints the weapon |
 
-After changing a shape or a surface: `pnpm weapons [name...]`, with the names of the weapons or `hands`.
+After changing a shape or a surface: `pnpm weapons [name...]`, with the names of the weapons, `hands`, `foreman`, `diver` or
+`lampman`.
 `SIZE=1024 SAMPLES=4 pnpm weapons riveter` is a quick draft. Everything takes about half an hour on eight cores.
 
 Each model has three parts at most: `body`, `slide` which moves when firing, and `glow` whose color says which weapon it is.
@@ -75,7 +77,18 @@ Each model has three parts at most: `body`, `slide` which moves when firing, and
 Nothing comes from a third party, and none of them copies a real weapon.
 
 Color is 2048 pixels wide, relief and roughness 1024: at full size, relief alone was 12 MB of a 20 MB download. All of it
-is now 11 MB, and the menu waits for it.
+is now 11 MB, plus 5 MB for the operators, and the menu waits for it.
+
+## Operators
+
+Other players look like one of three operators, chosen by their seat: they only differ by the helmet, the back and the cloth.
+They are made like the weapons, with `body` in its own colors, `slide` in the color of the player and `glow` for the lamps.
+Both hands wrap the same grip and support as the gloves of the player, so every weapon fits.
+
+The model holds 15 bones and no animation. `operatorPose.ts` works out each frame: feet go back with the ground and come
+ahead through the air in the direction of the run, knees absorb landings, elbows bend so that hands stay on the weapon.
+Each operator is about 14,000 triangles in three draws, plus the weapon and the name. In HIGH on an Intel Iris Xe, three
+of them in view of the reactor cost 0.6 ms, eleven at once 5 ms. Posing eleven takes 0.1 ms of processor.
 
 ## Materials
 
@@ -92,7 +105,7 @@ and reflections corrected for the shape of the room and faded in dark corners.
 ## Several rooms
 
 Each room has its own lightmap, its own reflections and its own meshes, and shares its textures with the others. Rooms meet
-in the middle of the walls between them. `hall.py` turns the boxes of a hall into panels, slabs, pillars and alcoves by
+in the middle of the walls between them, and each one only draws its half of a door frame. `hall.py` turns the boxes of a hall into panels, slabs, pillars and alcoves by
 itself; the file of each room only adds what is unique to it. The room of the player is drawn first, since it hides most
 of the others. Hiding the rooms behind closed walls was measured too: about 1 ms, not worth the code.
 
@@ -176,9 +189,26 @@ LOW and MEDIUM are 1.5 to 4 ms slower in the reactor chamber than on the day bef
 through its doors, part is the state of the computer. On the same day, MSAA took HIGH from 19.3 to 28.9 ms in
 `ground-combat`. Texture memory is now about 185 MB.
 
+With TRANSFER modelled as well, later on the same day, in 1858×903:
+
+| Viewpoint             | LOW     | MEDIUM  | HIGH    | HIGH without TRANSFER |
+| --------------------- | ------- | ------- | ------- | --------------------- |
+| `ground-combat`       | 9.8 ms  | 15.7 ms | 20.8 ms | 20.5 ms               |
+| `reactor-overview`    | 9.8 ms  | 14.8 ms | 18.5 ms | 17.8 ms               |
+| `foundry-hall`        |         |         | 20.7 ms | 19.3 ms               |
+| `cooling-hall`        |         |         | 19.9 ms | 17.6 ms               |
+| `transfer-hall`       | 9.7 ms  | 14.2 ms | 17.3 ms |                       |
+| `transfer-containers` | 7.5 ms  | 12.8 ms | 16.2 ms |                       |
+| `transfer-gantry`     | 7.9 ms  | 13.1 ms | 20.8 ms |                       |
+| `transfer-east`       | 10.3 ms | 14.3 ms | 19.5 ms |                       |
+
+The last column was measured in turn with the one before it. The same view varies by 3 to 4 ms between two sessions, so only
+compare numbers of one session. Texture memory is about 190 MB.
+
 TERMINAL 47, measured the same way in a window of 1858×959: LOW 4.8 to 7.3 ms, MEDIUM 8.2 to 9.7 ms, HIGH 16.2 to
 18.0 ms in `terminal-hall`, `terminal-vault`, `terminal-sump` and `terminal-platform`.
 
 The reactor chamber downloads about 24 MB: 18 MB of materials, 6 MB of model and light. FOUNDRY adds 3.6 MB, COOLING
-2.6 MB, and the tiles 1.1 MB. 144 pictures per second need less than
+2.6 MB, the tiles 1.1 MB, and
+TRANSFER 4.1 MB. 144 pictures per second need less than
 6.9 ms: LOW is close to it on this integrated chip. No dedicated graphics card was measured.

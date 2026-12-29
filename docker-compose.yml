@@ -1,0 +1,24 @@
+# Ports are only reachable from this machine. Stop `pnpm dev` first: both use the same ports.
+services:
+  client:
+    build: .
+    image: brutal-shift-dev
+    command: pnpm --filter @brutal-shift/client exec vite --host 0.0.0.0
+    ports:
+      - '127.0.0.1:5173:5173'
+    volumes:
+      - ./apps/client/src:/app/apps/client/src
+      - ./apps/client/public:/app/apps/client/public
+      - ./packages/shared/src:/app/packages/shared/src
+  server:
+    image: brutal-shift-dev
+    depends_on:
+      - client
+    command: pnpm --filter @brutal-shift/server run dev
+    environment:
+      HOST: 0.0.0.0
+    ports:
+      - '127.0.0.1:2567:2567'
+    volumes:
+      - ./apps/server/src:/app/apps/server/src
+      - ./packages/shared/src:/app/packages/shared/src

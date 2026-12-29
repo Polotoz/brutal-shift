@@ -1,0 +1,42 @@
+{
+	admin off
+}
+
+# A domain name turns HTTPS on by itself. `:80` serves plain HTTP under any name.
+{$SITE_ADDRESS::80} {
+	encode
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+
+	# Matchers that exclude each other: Caddy does not apply `header` directives in the order of this file.
+	@page not path /assets/basis/worker.js
+	header @page Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	# The texture decoder writes functions as it runs. It is alone in its worker, without the page nor the network.
+	header /assets/basis/worker.js Content-Security-Policy "default-src 'none'; script-src 'unsafe-eval' 'wasm-unsafe-eval'"
+
+	# Accounts, then rooms: looked for with requests, then played through a WebSocket.
+	@game path /matchmake/* /health /api/*
+	@socket {
+		header Connection *Upgrade*
+		header Upgrade websocket
+	}
+	reverse_proxy @game server:2567 {
+		# The server limits each address: visitors must not choose theirs.
+		header_up X-Real-IP {remote_host}
+	}
+	reverse_proxy @socket server:2567 {
+		header_up X-Real-IP {remote_host}
+	}
+
+	# Only these files have a name that changes with their content.
+	@hashed path_regexp ^/assets/[^/]+\.(js|css|wasm|woff2?)$
+	@unhashed not path_regexp ^/assets/[^/]+\.(js|css|wasm|woff2?)$
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	header @unhashed Cache-Control no-cache
+	root * /srv
+	file_server
+}

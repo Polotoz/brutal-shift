@@ -1,0 +1,43 @@
+import { defineConfig } from '@playwright/test'
+
+/** `BASE_URL` tests a site that already runs, instead of the production build served here. */
+const running = process.env.BASE_URL
+
+/** Runs against the production build, with software rendering so that no GPU is required. */
+export default defineConfig({
+  testDir: 'tests',
+  timeout: 75_000,
+  fullyParallel: true,
+  // Some tests draw two arenas: a third worker starves them on eight cores without a GPU.
+  workers: 2,
+  use: {
+    baseURL: running ?? 'http://localhost:4173',
+    viewport: { width: 640, height: 400 },
+    // Same layout with a quarter of the pixels: software rendering is slow.
+    deviceScaleFactor: 0.5,
+  },
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        launchOptions: {
+          args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+        },
+      },
+    },
+    { name: 'firefox', use: { browserName: 'firefox' } },
+    // WebKit only captures the mouse in a real window.
+    { name: 'webkit', use: { browserName: 'webkit', headless: false } },
+  ],
+  webServer: running
+    ? []
+    : [
+        { command: 'pnpm build && pnpm preview', url: 'http://localhost:4173', reuseExistingServer: true },
+        {
+          command: 'pnpm --filter @brutal-shift/server run start',
+          env: { DATABASE: ':memory:' },
+          url: 'http://localhost:2567/health',
+          reuseExistingServer: true,
+        },
+      ],
+})

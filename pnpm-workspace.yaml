@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+  - packages/*
+# Optional native speedup of a Colyseus dependency: the JavaScript version is enough.
+allowBuilds:
+  msgpackr-extract: false

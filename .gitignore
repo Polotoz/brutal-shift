@@ -1,0 +1,10 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.env
+*.log
+.DS_Store
+captures/
+# Accounts of the local game server.
+apps/server/data/

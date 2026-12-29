@@ -1,0 +1,23 @@
+{
+  "concreteWall": { "source": "acg:Concrete043A:2K", "tile": 3, "mean": 122, "saturation": 0.7 },
+  "concreteFrame": { "source": "acg:Concrete031:2K", "tile": 3.2, "mean": 104, "saturation": 0.8 },
+  "concreteRebar": { "source": "acg:Concrete042C:1K", "tile": 2.4, "mean": 100 },
+  "concreteCracked": {
+    "source": "ph:cracked_concrete_wall:1k",
+    "tile": 2.2,
+    "mean": 118,
+    "saturation": 0.35
+  },
+  "concreteFloor": { "source": "ph:concrete_floor_02:2k", "tile": 3.4, "mean": 104, "saturation": 0.4 },
+  "oxidizedSteel": { "source": "ph:rusty_metal_04:1k", "tile": 1.6, "mean": 92, "saturation": 0.8 },
+  "brushedSteel": { "source": "acg:Metal009:1K", "tile": 0.8, "mean": 150 },
+  "darkMetal": { "source": "acg:Metal046B:1K", "tile": 1.2, "mean": 70 },
+  "tiles": { "source": "acg:Tiles133D:1K", "tile": 2.4, "mean": 150, "saturation": 0.6 },
+  "rust": { "source": "acg:Rust004:1K", "tile": 1.4, "mean": 82, "saturation": 0.85 },
+  "grating": { "source": "acg:MetalWalkway010:1K", "tile": 1, "mean": 108, "holes": true },
+  "rubber": { "source": "acg:Rubber004:1K", "tile": 0.6, "mean": 48 },
+  "paint": { "source": "acg:PaintedMetal004:1K", "tile": 1.1, "paint": "neutral" },
+  "hazard": { "source": "acg:PaintedMetal004:1K", "tile": 1, "paint": "stripes" },
+  "stains": { "source": ["acg:Leaking001:1K", "acg:Leaking004:1K"], "decal": true },
+  "glass": { "source": "acg:Leaking004:1K", "tile": 1.4, "glass": true }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@brutal-shift/server",
+  "version": "0.9.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "DATABASE=data/brutal-shift.db node --watch src/index.ts",
+    "start": "node src/index.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@brutal-shift/shared": "workspace:*",
+    "@colyseus/core": "~0.18.31",
+    "@colyseus/schema": "~5.0.53",
+    "@colyseus/ws-transport": "0.18.5"
+  },
+  "devDependencies": {
+    "@colyseus/sdk": "~0.18.11"
+  }
+}

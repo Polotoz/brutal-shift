@@ -1,0 +1,49 @@
+{
+  "name": "brutal-shift",
+  "version": "0.9.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.31.0",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^26.15.0",
+      "onFail": "download"
+    }
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" run dev",
+    "dev:client": "pnpm --filter @brutal-shift/client run dev",
+    "dev:network": "node scripts/slow-network.ts",
+    "dev:server": "pnpm --filter @brutal-shift/server run dev",
+    "lan": "node scripts/lan.ts",
+    "build": "pnpm --filter @brutal-shift/client run build",
+    "preview": "pnpm --filter @brutal-shift/client run preview",
+    "bake": "node scripts/bake-navigation.ts && node scripts/bake-lightmap.ts",
+    "room": "node scripts/build-room.ts",
+    "weapons": "node scripts/build-weapons.ts",
+    "views": "node scripts/capture-views.ts",
+    "test": "vitest run",
+    "test:e2e": "playwright test --project=chromium",
+    "test:browsers": "playwright test --project=firefox --project=webkit",
+    "lint": "eslint . && prettier --check .",
+    "typecheck": "pnpm -r run typecheck && tsc -p tsconfig.json",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "@playwright/test": "~1.66.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "eslint-plugin-vue": "^10.14.0",
+    "globals": "^17.15.1",
+    "meshoptimizer": "1.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

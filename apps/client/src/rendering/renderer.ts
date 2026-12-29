@@ -114,10 +114,15 @@ export class Renderer {
 
     // Metals reflect the arena itself, captured once from the middle of the main room and of each modelled one.
     const generator = new THREE.PMREMGenerator(this.gl)
-    const environments = [map, ...(map.rooms ?? [])].map(({ reflections }) =>
-      generator.fromScene(this.scene, 0.02, 0.1, 100, { position: new THREE.Vector3(...reflections) }),
-    )
-    const [environment, ...ofRooms] = environments.map(({ texture }) => texture)
+    // A map and its main room use the same place.
+    const captures = new Map<string, THREE.WebGLRenderTarget>()
+    const [environment, ...ofRooms] = [map, ...(map.rooms ?? [])].map(({ reflections }) => {
+      const place = reflections.join()
+      const position = new THREE.Vector3(...reflections)
+      const capture = captures.get(place) ?? generator.fromScene(this.scene, 0.02, 0.1, 100, { position })
+      captures.set(place, capture)
+      return capture.texture
+    })
     arena.materials.setEnvironment(environment!)
     arena.rooms.setEnvironments(ofRooms)
     this.props.setEnvironment(environment!)
@@ -126,7 +131,7 @@ export class Renderer {
     generator.dispose()
     const props = new CombatProps(combat, this.props, this.arsenal)
     group.add(props.group, debugView)
-    this.stage = { group, arena, effects, props, environments }
+    this.stage = { group, arena, effects, props, environments: [...captures.values()] }
     this.applyToStage()
 
     await this.gl.compileAsync(this.scene, this.camera)

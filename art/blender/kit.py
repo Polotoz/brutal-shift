@@ -190,8 +190,11 @@ class Kit:
         yield length
         self.matrix = before
 
-    def lathe(self, material, profile, segments=32, turn=(0, 360), density=1.0):
-        """Turns a profile of (radius, y) points, listed from bottom to top outside, around the Y axis."""
+    def lathe(self, material, profile, segments=32, turn=(0, 360), density=1.0, is_cap=False):
+        """Turns a profile of (radius, y) points, listed from bottom to top outside, around the Y axis.
+
+        The texture of a cap is laid flat across it, instead of meeting in a star at its center.
+        """
         scale, du, dv = self._start(material)
         start, end = math.radians(turn[0]), math.radians(turn[1])
         angles = [start + (end - start) * i / segments for i in range(segments + 1)]
@@ -213,10 +216,13 @@ class Kit:
                 elif r1 < 1e-6:
                     corners.pop(2)
                 points = [(r * math.cos(t), y, r * math.sin(t)) for r, y, t, _, _ in corners]
+                uvs = [(k / segments * repeat + du, lengths[m] * scale + dv) for *_, k, m in corners]
+                if is_cap:
+                    uvs = [(x * scale + du, z * scale + dv) for x, _, z in points]
                 self.face(
                     material,
                     points,
-                    [(k / segments * repeat + du, lengths[m] * scale + dv) for *_, k, m in corners],
+                    uvs,
                     chart,
                     [(k / segments * around, lengths[m]) for *_, k, m in corners],
                 )

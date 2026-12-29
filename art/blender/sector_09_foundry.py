@@ -11,6 +11,8 @@ from hall import (
 LIGHT = '#dbe8ec'
 # Closer to yellow than the lamps: rust turns any redder light into plain red.
 FIRE = '#ffab66'
+# Only for the bricks inside the furnace.
+EMBERS = '#ff5a12'
 MOUTHS = (-3.2, -0.4, 2.4, 5.2)
 FACE = 20.5
 # The metal leaves the four mouths and runs south under bars.
@@ -107,12 +109,13 @@ def furnace(k, lights):
     for z in np.arange(-4.2, 6.5, 0.7):
         k.box('darkMetal', (20.74, 20.8), (4.72, 4.97), (z - 0.03, z + 0.03), 0.004)
     for z in MOUTHS:
-        lights.append(('glow', (20.95, 1.3, z - 0.4), (20.95, 1.3, z + 0.4), FIRE, 11))
+        lights.append(('glow', (20.95, 1.3, z - 0.4), (20.95, 1.3, z + 0.4), FIRE, 6.5))
+        lights.append(('point', (19.4, 1.1, z), None, EMBERS, 5))
 
 
 def plate(k, x0, x1, y0, y1):
     """Riveted sheet against the bricks."""
-    k.box(k.random.choice(('oxidizedSteel', 'darkMetal', 'darkMetal', 'rust')), (x0 + 0.004, x1 - 0.004), (y0 + 0.004, y1 - 0.004), (-0.03, 0), 0.008, '-z')
+    k.box(k.random.choice(('oxidizedSteel', 'darkMetal', 'darkMetal', 'darkMetal')), (x0 + 0.004, x1 - 0.004), (y0 + 0.004, y1 - 0.004), (-0.03, 0), 0.008, '-z')
     with k.detail():
         for y in (y0 + 0.07, y1 - 0.07):
             for x in np.arange(x0 + 0.1, x1 - 0.05, 0.22):
@@ -129,9 +132,9 @@ def mouth(k, x):
         for (a, b), (c, d) in zip(outline, outline[1:]):
             inward = np.array([-(d - b), c - a, 0])
             inward = inward if inward @ [-(a + c) / 2, 1.2 - (b + d) / 2, 0] > 0 else -inward
-            k.polygon('concreteCracked', [(a, b, 0.02), (c, d, 0.02), (c, d, -depth), (a, b, -depth)], inward)
-        k.polygon('concreteCracked', [(-half, y0, 0.02), (half, y0, 0.02), (half, y0, -depth), (-half, y0, -depth)], (0, 1, 0))
-        k.polygon('lampAmber', [(p, q, -depth) for p, q in outline], (0, 0, 1))
+            k.polygon('concreteCracked', [(a, b, 0.045), (c, d, 0.045), (c, d, -depth), (a, b, -depth)], inward)
+        k.polygon('concreteCracked', [(-half, y0, -0.045), (half, y0, -0.045), (half, y0, -depth), (-half, y0, -depth)], (0, 1, 0))
+        k.polygon('concreteCracked', [(p, q, -depth) for p, q in outline], (0, 0, 1))
         # Burning bed, broken by slag.
         k.polygon('lampAmber', [(-half, y0 + 0.05, -0.35), (half, y0 + 0.05, -0.35), (half, y0 + 0.22, -depth), (-half, y0 + 0.22, -depth)], (0, 1, 0.1))
         for _ in range(16):
@@ -141,10 +144,15 @@ def mouth(k, x):
         # Cast frame around the opening.
         k.box('darkMetal', (-0.72, 0.72), (y0 - 0.1, y0), (-0.06, 0.06), 0.015)
         for s in (-1, 1):
-            k.box('darkMetal', (s * half, s * 0.72), (y0, 2.15), (-0.06, 0.05), 0.012)
+            k.box('darkMetal', (s * (half + 0.004), s * 0.72), (y0, 2.15), (-0.06, 0.05), 0.012)
             k.box('brushedSteel', (s * 0.66 - 0.02, s * 0.66 + 0.02), (y0, 3.3), (0.05, 0.075), 0.004, '-z')
+        # One plate above the arch, cut in convex pieces.
+        chart = k.chart(2 * half, 2.15 - spring)
+        scale, du, dv = k._start('darkMetal')
         for (a, b), (c, d) in zip(arch, arch[1:]):
-            k.polygon('darkMetal', [(a, b, 0.045), (c, d, 0.045), (c, 2.15, 0.045), (a, 2.15, 0.045)], (0, 0, 1))
+            corners = [(a, 2.15), (c, 2.15), (c, d), (a, b)]
+            flat = [(p + half, q - spring) for p, q in corners]
+            k.face('darkMetal', [(p, q, 0.045) for p, q in corners], [(u * scale + du, v * scale + dv) for u, v in flat], chart, flat)
         # Guillotine door, lifted, on its chains.
         k.box('paintRed', (-0.62, 0.62), (2.2, 3.05), (0.004, 0.065), 0.015)
         for y in (2.36, 2.62, 2.88):
@@ -247,7 +255,8 @@ def crane(k, lights):
             with k.at(0, 7.55, s * 1.1, pitch=90):
                 k.cylinder('brushedSteel', 0.12, (-0.18, 0.18), 16)
         # Ladle: steel shell, brick lining, metal.
-        k.lathe('oxidizedSteel', [(0, 6.4), (0.7, 6.4), (0.84, 6.48), (1.02, 8.16), (1.1, 8.18), (1.1, 8.3), (0.92, 8.3)], 32)
+        k.lathe('oxidizedSteel', [(0, 6.4), (0.7, 6.4), (0.84, 6.48)], 32, is_cap=True)
+        k.lathe('oxidizedSteel', [(0.84, 6.48), (1.02, 8.16), (1.1, 8.18), (1.1, 8.3), (0.92, 8.3)], 32)
         k.lathe('concreteCracked', [(0.92, 8.3), (0.88, 8.08)], 32)
         k.lathe('lampAmber', [(0.89, 8.12), (0, 8.12)], 32)
         for y, r in ((6.72, 0.88), (7.35, 0.945), (7.75, 0.99)):

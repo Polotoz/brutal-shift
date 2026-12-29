@@ -32,7 +32,7 @@ weapons, then more maps. Both are built and wait for a playtest: six remodelled 
 - Spectators: six in each room, following a player or flying.
 - Optional accounts and rankings of open matches, in SQLite. See [ACCOUNTS.md](ACCOUNTS.md).
 - LAN party without the Internet: `pnpm lan`. See [LAN_PARTY.md](LAN_PARTY.md).
-- Reactor chamber of SECTOR 09 modelled in Blender with scanned CC0 materials and light baked by Cycles, around
+- Reactor chamber, FOUNDRY and COOLING of SECTOR 09 modelled in Blender with scanned CC0 materials and light baked by Cycles, around
   unchanged collisions. LOW, MEDIUM, HIGH and CUSTOM video settings. See [VISUAL_PIPELINE.md](VISUAL_PIPELINE.md).
 - Main menu, pause menu, persistent settings, key bindings, crosshair.
 - Movement training HUD (F4), diagnostics (F3), live tuning with JSON export (F2).
@@ -41,9 +41,8 @@ weapons, then more maps. Both are built and wait for a playtest: six remodelled 
 
 - Players pass through each other, on purpose (decision 15).
 - Frag and time limits are fixed in the code. The map stays the same from one match to the next.
-- FOUNDRY and COOLING of SECTOR 09 are drafts. Their light is noisy and older than their Blender scripts: run `pnpm room` for
-  both. COOLING was never looked at in the game. TRANSFER, UPPER DECK and MAINTENANCE are not modelled yet.
-- The finished visual quality exists in the reactor chamber and in the weapons. Every other room and the players keep the older look.
+- The new visual quality exists in the reactor chamber, FOUNDRY and COOLING of SECTOR 09, and in the weapons. TRANSFER, UPPER
+  DECK, MAINTENANCE, the other maps and the players keep the older look: the limit shows at the doors.
 - The specification also lists for the alpha better player models and more sounds: not done.
 - Sound: no announcer and no music.
 
@@ -60,9 +59,10 @@ Last full run: 2026-12-29. The lines marked (0.8.0) were not run again since.
 | Check                                                                      | Result                                                                                                                                                                      |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm lint`, `pnpm typecheck`                                              | Pass                                                                                                                                                                        |
-| `pnpm test`                                                                | 804 of 804. Eleven more only concern maps with a modelled room or with flags and are skipped for the others                                                                 |
-| `pnpm test:e2e` (production build and security policies, Chromium)         | 20 of 20, two at a time                                                                                                                                                     |
+| `pnpm test`                                                                | 806 of 806. Five more only concern maps with flags and are skipped for the others. The bot tests time out when something else uses the processor                            |
+| `pnpm test:e2e` (production build and security policies, Chromium)         | 19 of 20, two at a time, with unit tests running next to them. "Two players meet" had not finished loading: it passed alone afterwards                                      |
 | Captures of the six weapons and of 15 views in the three new maps          | Looked at, MEDIUM, software rendering                                                                                                                                       |
+| FOUNDRY and COOLING: eight views and five doors                            | Looked at in HIGH, in Chrome on an Intel Iris Xe. Frame times in [VISUAL_PIPELINE.md](VISUAL_PIPELINE.md)                                                                   |
 | Whole matches between bots                                                 | CRUSHER 63: 8 with flags, 3 won by FURNACE and 5 by COOLANT, in 4 to 7 minutes. CISTERN 26: 4 duels. EXHAUST 88: 2 since bots brake at the edge, one death in ten is a fall |
 | (0.8.0) Production containers on other ports, on this computer             | 20 of 20 with the same tests. Accounts survive a restart, the rest of the disk is read-only                                                                                 |
 | (0.8.0) `pnpm room`, from the Docker image                                 | The room is built again entirely                                                                                                                                            |
@@ -73,6 +73,7 @@ Last full run: 2026-12-29. The lines marked (0.8.0) were not run again since.
 Pending verification:
 
 - Frame times with the new weapons and in the three new maps: no graphics card was available for these measures.
+- FOUNDRY and COOLING while playing: only still pictures were looked at.
 - The new weapons in motion: only still pictures were looked at, not the recoil nor the pump of the BREACHER.
 - The three new maps with people.
 - Rooms with real people on different machines and networks. So far: simulated players and simulated latency.
@@ -90,7 +91,7 @@ Pending verification:
 ## Known issues
 
 - HIGH preset runs at about 50 FPS on an Intel Iris Xe. MEDIUM is the default for that reason.
-- The reactor chamber adds about 24 MB to the first visit, the weapons 11 MB.
+- The modelled rooms add about 31 MB to the first visit, the weapons 11 MB.
 - With packet loss, other players sometimes freeze for an instant, then catch up.
 - Above a ping of about 180 ms, instant weapons no longer hit what the screen shows.
 - Someone late can hit a player who reached cover up to 300 ms ago.
@@ -107,7 +108,9 @@ Pending verification:
 
 - Collision broad phase is a linear scan, fine for hundreds of brushes.
 - Lighting must be rebaked by hand after a map change. A test catches omissions.
-- The model of the reactor chamber follows the collisions by hand. A test only says that the map changed since.
+- Without a graphics card, SECTOR 09 loads in about 20 s, half of it for reflections. Browser tests allow 60 s: shorten it
+  before adding more rooms.
+- The models of the rooms follow the collisions partly by hand. A test only says that the map changed since.
 - The shadow of moving things goes through floors within its reach (`shadowedLight.ts`).
 
 ## Architectural decisions
@@ -117,7 +120,7 @@ See [DECISIONS.md](DECISIONS.md). The two to know: player sweeps do not use Rapi
 ## Next recommended tasks
 
 1. Playtest of the weapons and of the three new maps. Measure frame times on a real graphics card.
-2. The other rooms of SECTOR 09 in the quality of the reactor chamber, one by one. Then the players.
+2. TRANSFER, UPPER DECK and MAINTENANCE of SECTOR 09 in the quality of the reactor chamber. Then the players.
 3. Decide what "advanced map tooling" and "community features" should be, or drop them.
 
 ## Local development commands

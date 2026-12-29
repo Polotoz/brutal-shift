@@ -6,7 +6,7 @@ Brutalist concrete, late-90s arena shooters, abandoned industrial machinery. Rea
   Accents: red `#E33524`, orange `#FF6A16`, yellow `#E7B52A`, cold blue `#8CBCCB`.
 - **Color carries meaning**: worn ochre marks platform edges, hazard stripes mark holes and door frames, orange is heat
   and jump pads, cold blue is COOLING and the teleporter, red is danger.
-- **Quality reference**: the reactor chamber of SECTOR 09, modelled in Blender with scanned CC0 materials. See
+- **Quality reference**: the reactor chamber of SECTOR 09, then FOUNDRY and COOLING next to it, modelled in Blender with scanned CC0 materials. See
   [VISUAL_PIPELINE.md](VISUAL_PIPELINE.md). The next points about textures and light describe every other room.
 - **Textures** are synthesized at startup (512², tileable): board-formed concrete, worn slabs, steel, chipped paint,
   rust, grating, hazard paint, broken tiles, corrugated sheet. See `rendering/textures.ts`.

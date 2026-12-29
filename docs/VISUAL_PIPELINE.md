@@ -1,7 +1,7 @@
 # Visual pipeline
 
-How the reactor chamber of SECTOR 09 and the weapons are made and drawn. The chamber is the quality reference for the
-rest of the game: every other room still uses the older generated look.
+How the modelled rooms of SECTOR 09 (reactor chamber, FOUNDRY, COOLING) and the weapons are made and drawn. The reactor
+chamber is the quality reference for the rest of the game: every other room still uses the older generated look.
 
 ## Principle
 
@@ -89,6 +89,13 @@ own address and policy (`textureLoader.ts`, `deploy/Caddyfile`). Browser tests u
 The shader adds large stains read from the enlarged texture itself, which hides repetitions; wet patches on the floor;
 and reflections corrected for the shape of the room and faded in dark corners.
 
+## Several rooms
+
+Each room has its own lightmap, its own reflections and its own meshes, and shares its textures with the others. Rooms meet
+in the middle of the walls between them. `hall.py` turns the boxes of a hall into panels, slabs, pillars and alcoves by
+itself; the file of each room only adds what is unique to it. The room of the player is drawn first, since it hides most
+of the others. Hiding the rooms behind closed walls was measured too: about 1 ms, not worth the code.
+
 ## Light
 
 Baked by Cycles with six bounces, from lamps placed where the model shows one, then denoised. A small constant keeps the
@@ -102,7 +109,7 @@ part of the baked light. That shadow goes through floors within its reach: known
 | Setting                  | LOW  | MEDIUM | HIGH | Notes                                                                     |
 | ------------------------ | ---- | ------ | ---- | ------------------------------------------------------------------------- |
 | Render resolution        | 0.7  | 1      | 1    |                                                                           |
-| Antialiasing             | FXAA | FXAA   | MSAA | FXAA costs less here than the antialiasing of the canvas                  |
+| Antialiasing             | FXAA | FXAA   | FXAA | MSAA costs about 10 ms more: only in CUSTOM                               |
 | Shadows of moving things | Off  | 1024   | 2048 |                                                                           |
 | Texture quality          | Low  | High   | High | Low drops the largest size: a quarter of the memory                       |
 | Surface relief           | Off  | On     | On   | Off also hides bolts and rivets                                           |
@@ -152,16 +159,26 @@ One setting changed at a time from MEDIUM, in `ground-combat` (13.0 ms). Differe
 | Surface relief off    | 12.2 ms | Moving shadows 2048  | 14.2 ms |
 | Low texture quality   | 12.8 ms | MSAA instead of FXAA | 16.4 ms |
 
-Since then HIGH uses FXAA. Measured on 2026-12-29 in 1858×959, with the drafts of FOUNDRY and COOLING, other programs open:
+Since then HIGH uses FXAA, and FOUNDRY and COOLING are modelled. Measured the same way on 2026-12-29, in 1858×903, with
+other programs open:
 
-| Viewpoint         | MEDIUM  | HIGH, FXAA | HIGH with MSAA, as before |
-| ----------------- | ------- | ---------- | ------------------------- |
-| `ground-combat`   | 16.2 ms | 19.3 ms    | 28.9 ms                   |
-| `cooling-hall`    | 14.1 ms | 16.1 ms    | 25.5 ms                   |
-| `foundry-gallery` | 18.8 ms | 21.0 ms    | 26.4 ms                   |
+| Viewpoint          | LOW     | MEDIUM  | HIGH    | Draw calls | Triangles |
+| ------------------ | ------- | ------- | ------- | ---------- | --------- |
+| `ground-combat`    | 10.8 ms | 16.9 ms | 21.6 ms | 283        | 319 k     |
+| `reactor-overview` | 9.0 ms  | 15.0 ms | 16.1 ms | 207        | 293 k     |
+| `foundry-hall`     | 8.4 ms  | 14.4 ms | 16.6 ms | 202        | 289 k     |
+| `foundry-gallery`  | 9.3 ms  | 14.7 ms | 18.6 ms | 202        | 286 k     |
+| `cooling-hall`     | 8.4 ms  | 13.6 ms | 16.3 ms | 159        | 251 k     |
+| `cooling-gallery`  | 8.7 ms  | 14.5 ms | 17.0 ms | 210        | 294 k     |
+| `cooling-stairs`   | 8.4 ms  | 14.8 ms | 17.8 ms | 186        | 289 k     |
+
+LOW and MEDIUM are 1.5 to 4 ms slower in the reactor chamber than on the day before: part of it is the two rooms seen
+through its doors, part is the state of the computer. On the same day, MSAA took HIGH from 19.3 to 28.9 ms in
+`ground-combat`. Texture memory is now about 185 MB.
 
 TERMINAL 47, measured the same way in a window of 1858×959: LOW 4.8 to 7.3 ms, MEDIUM 8.2 to 9.7 ms, HIGH 16.2 to
 18.0 ms in `terminal-hall`, `terminal-vault`, `terminal-sump` and `terminal-platform`.
 
-The room downloads about 24 MB: 18 MB of materials, 6 MB of model and light. 144 pictures per second need less than
+The reactor chamber downloads about 24 MB: 18 MB of materials, 6 MB of model and light. FOUNDRY adds 3.6 MB, COOLING
+2.6 MB, and the tiles 1.1 MB. 144 pictures per second need less than
 6.9 ms: LOW is close to it on this integrated chip. No dedicated graphics card was measured.

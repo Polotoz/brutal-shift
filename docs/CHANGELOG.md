@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Work in progress: FOUNDRY and COOLING of SECTOR 09 modelled in Blender, with draft light. A map can have several modelled
-  rooms. `pnpm room [samples] [room...]` builds only some of them.
+- FOUNDRY and COOLING of SECTOR 09 are modelled in Blender, like the reactor chamber: a burning furnace, molten metal under
+  the floor and a casting crane; tiled walls, coolant tanks and evaporators. A map can have several modelled rooms. `pnpm room [samples] [room...]` builds only some of them.
 - HIGH uses FXAA instead of MSAA: about 10 ms less per frame on integrated graphics. MSAA remains a custom choice.
 - The server stops with an explanation when its port is taken. `pnpm lan` says when WSL hides the party from other computers.
 

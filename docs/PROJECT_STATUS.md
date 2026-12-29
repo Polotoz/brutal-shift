@@ -89,7 +89,7 @@ Pending verification:
 
 ## Known issues
 
-- HIGH preset runs at 40 to 50 FPS on an Intel Iris Xe. MEDIUM is the default for that reason.
+- HIGH preset runs at about 50 FPS on an Intel Iris Xe. MEDIUM is the default for that reason.
 - The reactor chamber adds about 24 MB to the first visit, the weapons 11 MB.
 - With packet loss, other players sometimes freeze for an instant, then catch up.
 - Above a ping of about 180 ms, instant weapons no longer hit what the screen shows.

@@ -186,6 +186,8 @@ test('bots play for the flags with mutators, and anyone may watch', async ({ pag
 })
 
 test('an account is optional, keeps a name, and can be deleted', async ({ page }) => {
+  // The arena loads twice, next to another test, without a GPU.
+  test.slow()
   const name = `E2E_${Date.now().toString(36)}`
   await page.getByRole('button', { name: /RANKINGS/ }).click()
   const panel = page.getByRole('dialog', { name: 'Rankings' })

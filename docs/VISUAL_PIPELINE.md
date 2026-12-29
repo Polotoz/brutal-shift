@@ -152,6 +152,14 @@ One setting changed at a time from MEDIUM, in `ground-combat` (13.0 ms). Differe
 | Surface relief off    | 12.2 ms | Moving shadows 2048  | 14.2 ms |
 | Low texture quality   | 12.8 ms | MSAA instead of FXAA | 16.4 ms |
 
+Since then HIGH uses FXAA. Measured on 2026-12-29 in 1858×959, with the drafts of FOUNDRY and COOLING, other programs open:
+
+| Viewpoint         | MEDIUM  | HIGH, FXAA | HIGH with MSAA, as before |
+| ----------------- | ------- | ---------- | ------------------------- |
+| `ground-combat`   | 16.2 ms | 19.3 ms    | 28.9 ms                   |
+| `cooling-hall`    | 14.1 ms | 16.1 ms    | 25.5 ms                   |
+| `foundry-gallery` | 18.8 ms | 21.0 ms    | 26.4 ms                   |
+
 TERMINAL 47, measured the same way in a window of 1858×959: LOW 4.8 to 7.3 ms, MEDIUM 8.2 to 9.7 ms, HIGH 16.2 to
 18.0 ms in `terminal-hall`, `terminal-vault`, `terminal-sump` and `terminal-platform`.
 

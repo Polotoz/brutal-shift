@@ -110,7 +110,8 @@ export const GRAPHICS_PRESETS: Record<Exclude<GraphicsPreset, 'custom'>, Graphic
   },
   high: {
     renderScale: 1,
-    antialiasing: 'msaa',
+    // MSAA alone costs 10 ms per frame on integrated graphics. It remains a custom choice.
+    antialiasing: 'fxaa',
     bloom: true,
     ambientOcclusion: true,
     shadows: 'high',

@@ -27,7 +27,8 @@ are no [accounts](ACCOUNTS.md) in this mode: passwords would travel in clear.
 
 ## Host on Windows with WSL2
 
-By default WSL2 has its own private network, which other computers cannot reach. Two ways out, both changing Windows
+By default WSL2 has its own private network, which other computers cannot reach: an address like `172.22.x.x` only opens on
+the host. On the network of a company, ask those who run it first: it may also keep computers apart. Two ways out, both changing Windows
 settings, so do them yourself and only on a network you trust:
 
 - Mirrored networking (Windows 11): `networkingMode=mirrored` under `[wsl2]` in `%UserProfile%\.wslconfig`, then
@@ -48,5 +49,5 @@ Remove-NetFirewallRule -DisplayName "BRUTAL SHIFT LAN"
 
 ## Verified
 
-The game was played in an isolated network without any Internet access. It was not tried from a second physical
-computer, nor were the Windows commands above.
+The game was played in an isolated network without any Internet access. From a second physical
+computer, on 2026-12-29, the address of WSL2 could not be reached, as explained above. The Windows commands were not tried.

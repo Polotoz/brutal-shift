@@ -4,6 +4,8 @@
 
 - Work in progress: FOUNDRY and COOLING of SECTOR 09 modelled in Blender, with draft light. A map can have several modelled
   rooms. `pnpm room [samples] [room...]` builds only some of them.
+- HIGH uses FXAA instead of MSAA: about 10 ms less per frame on integrated graphics. MSAA remains a custom choice.
+- The server stops with an explanation when its port is taken. `pnpm lan` says when WSL hides the party from other computers.
 
 ## 0.9.0 (2026-12-29)
 

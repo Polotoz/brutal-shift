@@ -40,12 +40,16 @@ for (const program of programs)
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => programs.forEach((program) => program.kill()))
 
+// By default WSL has a network of its own, inside the computer.
+const isHidden = process.env.WSL_DISTRO_NAME !== undefined && found.includes(address)
 console.log(`
-  LAN PARTY: everyone on this network opens
+  LAN PARTY: ${isHidden ? 'for now, only this computer can open' : 'everyone on this network opens'}
     ${site}
-  Anyone who can reach this address can play. Ctrl+C ends the party.`)
-if (process.env.WSL_DISTRO_NAME && found.includes(address))
-  console.log('  This is WSL: other computers only reach it once Windows lets them, see docs/LAN_PARTY.md.')
+  ${
+    isHidden
+      ? 'This is WSL: other computers need a change in Windows first, see docs/LAN_PARTY.md.'
+      : 'Anyone who can reach this address can play.'
+  } Ctrl+C ends the party.`)
 
 function fail(reason: string): never {
   console.error(reason)

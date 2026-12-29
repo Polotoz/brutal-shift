@@ -135,8 +135,10 @@ export class Game {
       document.fonts.load(`900 100px ${STENCIL_FONT}`, 'SECTOR 09'),
       this.renderer.loadWeapons(),
     ])
-    this.audio.prepare()
-    await this.openMap(map)
+    const opened = this.openMap(map)
+    // While the files of the map arrive.
+    setTimeout(() => this.audio.prepare())
+    await opened
     this.lastFrame = performance.now()
     requestAnimationFrame((now) => this.frame(now))
   }

@@ -167,7 +167,7 @@ Without any pit nor teleporter, like TERMINAL 47.
 2. `decor` and `decorative` brushes are never solid. Everything else is, and must be convex.
 3. Run `pnpm bake` (lightmap and bot paths, about a minute, only for maps that need it), then `pnpm test`: spawns, jump pads, items,
    targets, the menu camera and random walks are checked in every map. In SECTOR 09, run `pnpm room` as well: its reactor
-   chamber, FOUNDRY and COOLING are models, see [VISUAL_PIPELINE.md](VISUAL_PIPELINE.md).
+   chamber, FOUNDRY, COOLING and TRANSFER are models, see [VISUAL_PIPELINE.md](VISUAL_PIPELINE.md).
 
 Items, targets, effects and ambient sounds are plain lists. They are not part of the lightmap: no need to bake after moving
 them. The tests check that each one stands on a floor, away from walls, along its whole path for moving targets.

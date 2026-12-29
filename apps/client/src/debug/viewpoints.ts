@@ -50,6 +50,11 @@ export const VIEWPOINTS: Readonly<Record<string, Viewpoint>> = {
   'cooling-tanks': { map: 'sector-09', position: [-24.8, 1.6, 1.8], target: [-20, 2.2, -4] },
   'cooling-gallery': { map: 'sector-09', position: [-27.6, 7.6, 15], target: [-22, 5.6, -6] },
   'cooling-stairs': { map: 'sector-09', position: [-25.2, 1.6, 15.6], target: [-24.6, 2.2, 0] },
+  'transfer-hall': { map: 'sector-09', position: [-26, 1.6, -22], target: [2, 3, -31] },
+  'transfer-containers': { map: 'sector-09', position: [2.8, 1.6, -21.4], target: [12, 2.8, -31] },
+  'transfer-bridge': { map: 'sector-09', position: [13, 7.6, -31.8], target: [24, 5.6, -31.6] },
+  'transfer-gantry': { map: 'sector-09', position: [-12, 7.6, -23], target: [2, 5, -31] },
+  'transfer-east': { map: 'sector-09', position: [27, 7.6, -22], target: [8, 3, -31] },
   'terminal-hall': {
     map: 'terminal-47',
     position: [-27, 7.4, 13.4],

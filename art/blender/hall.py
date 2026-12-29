@@ -30,6 +30,8 @@ class Hall:
         self.k, self.room, self.ceiling = k, room, ceiling
         self.alcoves, self.trenches, self.is_custom = alcoves, trenches, is_custom
         self.lights, self.walls = [], []
+        self.low = np.min([v['min'] for v in room['volumes']], 0)
+        self.high = np.max([v['max'] for v in room['volumes']], 0)
 
     def convert(self):
         k, brushes, sides = self.k, self.room['brushes'], {}
@@ -61,12 +63,14 @@ class Hall:
                 for surface in surfaces:
                     self.shell(surface, material)
             elif brush['type'] == 'box':
-                solid_box(k, brush, surfaces, material)
+                # Door frames go through the wall: the other half belongs to the next room.
+                low, high = np.maximum(brush['min'], self.low), np.minimum(brush['max'], self.high)
+                solid_box(k, low, high, surfaces, material)
             else:
                 for surface in surfaces:
                     k.polygon(material, surface['points'], surface['normal'])
         for alcove in self.alcoves:
-            hollow(k, self.lights, *alcove)
+            (shutter if alcove[-1] == 'shutter' else hollow)(k, self.lights, *alcove)
 
     def is_rock(self, brush):
         """Walls carved in the ground, and the ceiling."""
@@ -165,9 +169,8 @@ class Hall:
         return all(any(a[along] <= s <= b[along] and a[1] <= y <= b[1] for *_, a, b in pieces) for s, y in samples)
 
 
-def solid_box(k, brush, surfaces, material):
-    low, high = brush['min'], brush['max']
-    if material.startswith('lamp') or (material == 'darkMetal' and is_lamp_housing(brush)):
+def solid_box(k, low, high, surfaces, material):
+    if material.startswith('lamp') or (material == 'darkMetal' and is_lamp_housing(low, high)):
         return
     shown = {('+' if v > 0 else '-') + axis for s in surfaces for axis, v in zip('xyz', s['normal']) if abs(v) > 0.9}
     skip = ''.join(side for side in ('+x', '-x', '+y', '-y', '+z', '-z') if side not in shown)
@@ -176,9 +179,9 @@ def solid_box(k, brush, surfaces, material):
     k.box(material, *zip(low, high), bevel, skip)
 
 
-def is_lamp_housing(brush):
+def is_lamp_housing(low, high):
     """Boxes made by MapBuilder.tube and MapBuilder.lamp: 0.22 m and 0.4 m high."""
-    size = [round(b - a, 3) for a, b in zip(brush['min'], brush['max'])]
+    size = [round(b - a, 3) for a, b in zip(low, high)]
     return (size[1] == 0.22 and 0.6 in (size[0], size[2])) or (size[1] == 0.4 and 0.1 in (size[0], size[2]))
 
 
@@ -328,6 +331,35 @@ def hollow(k, lights, yaw, plane, along, width, y0, y1, kind):
             k.box(lamp, (-half * 0.55, half * 0.55), (height - 0.12, height - 0.09), (-0.56, -0.48), 0, '+y')
         ends = [k.matrix[:3, :3] @ [s * half * 0.55, height * (0.45 if kind == 'furnace' else 0.86), -0.5 if kind != 'furnace' else -0.62] + k.matrix[:3, 3] for s in (-1, 1)]
         lights.append(('glow', ends[0], ends[1], color, power))
+
+
+def shutter(k, lights, yaw, plane, along, width, y0, y1, _):
+    """Rolling freight door, just behind the wall, with its drum above."""
+    half, height, back = width / 2, y1 - y0, -0.16
+    x, z = (plane, along) if yaw in (EAST, WEST) else (along, plane)
+    with k.at(x, y0, z, yaw=yaw):
+        k.polygon('concreteFloor', [(-half, 0, -0.3), (half, 0, -0.3), (half, 0, 0), (-half, 0, 0)], (0, 1, 0))
+        for i in range(round(height / 0.13)):
+            y = i * 0.13
+            k.box('hazard' if 2 <= i < 5 else 'paintGrey', (-half + 0.1, half - 0.1), (y, y + 0.124), (back - 0.05, back), 0.025, '-z-x+x')
+        k.box('darkMetal', (-half + 0.1, half - 0.1), (0, 0.1), (back - 0.03, back + 0.04), 0.012, '-y')
+        k.polygon('rubber', [(-half, 0, back - 0.03), (half, 0, back - 0.03), (half, height, back - 0.03), (-half, height, back - 0.03)], (0, 0, 1), 0.1)
+        for s in (-1, 1):
+            k.box('oxidizedSteel', (s * half, s * (half - 0.14)), (0, height), (-0.3, 0.012), 0.01, '-y')
+            k.box('hazard', (s * half, s * (half - 0.138)), (0.3, 1.5), (0.012, 0.015), 0, '-z')
+            with k.detail():
+                for y in np.arange(0.2, height, 0.45):
+                    with k.at(s * (half - 0.07), y, 0.013, pitch=90):
+                        k.bolt(0.02)
+        k.box('darkMetal', (-half - 0.15, half + 0.15), (height, height + 0.62), (0, 0.4), 0.04, '-z')
+        for i in range(1, round(width / 0.9)):
+            at = -half + width * i / round(width / 0.9)
+            k.box('oxidizedSteel', (at - 0.03, at + 0.03), (height - 0.004, height + 0.624), (0, 0.41), 0.008, '-z')
+        k.box('paintOchre', (half + 0.15, half + 0.62), (height + 0.08, height + 0.54), (0, 0.34), 0.03, '-z')
+        k.tube('rubber', [(half + 0.38, height + 0.1, 0.05), (half + 0.38, 1.6, 0.05)], 0.02, 6)
+        k.box('paintGrey', (half + 0.28, half + 0.48), (1.25, 1.62), (0, 0.05), 0.012, '-z')
+        for y, lamp in ((1.52, 'lampRed'), (1.36, 'lampAmber')):
+            k.box(lamp, (half + 0.35, half + 0.41), (y - 0.02, y + 0.02), (0.05, 0.06), 0, '-z')
 
 
 def transformer(k, half, height, depth):

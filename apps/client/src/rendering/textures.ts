@@ -36,8 +36,14 @@ const mixColor = (a: Color, b: Color, t: number): Color => [
   mix(a[2], b[2], t),
 ]
 const scale = (c: Color, s: number): Color => [c[0] * s, c[1] * s, c[2] * s]
-const rgb = (hex: string): Color =>
-  [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as unknown as Color
+const channel = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16) / 255
+const colors = new Map<string, Color>()
+/** Painters ask for the same few colors at every texel. */
+function rgb(hex: string): Color {
+  let color = colors.get(hex)
+  if (!color) colors.set(hex, (color = [channel(hex, 1), channel(hex, 3), channel(hex, 5)]))
+  return color
+}
 
 /** Value noise repeating every `px` × `py` cells. */
 function noise(u: number, v: number, px: number, py: number, seed: number): number {
@@ -47,8 +53,15 @@ function noise(u: number, v: number, px: number, py: number, seed: number): numb
   const y0 = Math.floor(y)
   const fx = smooth(x - x0)
   const fy = smooth(y - y0)
-  const at = (i: number, j: number) => hash((((x0 + i) % px) + px) % px, (((y0 + j) % py) + py) % py, seed)
-  return mix(mix(at(0, 0), at(1, 0), fx), mix(at(0, 1), at(1, 1), fx), fy)
+  const left = ((x0 % px) + px) % px
+  const top = ((y0 % py) + py) % py
+  const right = (left + 1) % px
+  const bottom = (top + 1) % py
+  return mix(
+    mix(hash(left, top, seed), hash(right, top, seed), fx),
+    mix(hash(left, bottom, seed), hash(right, bottom, seed), fx),
+    fy,
+  )
 }
 
 function fbm(u: number, v: number, period: number, octaves: number, seed: number): number {
@@ -235,7 +248,8 @@ export function createSurfaceTextures(id: keyof typeof painters, anisotropy: num
       const { color, height } = paint(x / SIZE, y / SIZE)
       const i = y * SIZE + x
       heights[i] = height
-      albedo.set([clamp(color[0]) * 255, clamp(color[1]) * 255, clamp(color[2]) * 255, 255], i * 4)
+      for (let c = 0; c < 3; c++) albedo[i * 4 + c] = clamp(color[c]!) * 255
+      albedo[i * 4 + 3] = 255
     }
   }
   const at = (x: number, y: number) => heights[((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)]!
@@ -245,15 +259,10 @@ export function createSurfaceTextures(id: keyof typeof painters, anisotropy: num
       const dx = (at(x + 1, y) - at(x - 1, y)) * 2.2
       const dy = (at(x, y + 1) - at(x, y - 1)) * 2.2
       const inverse = 1 / Math.hypot(dx, dy, 1)
-      normals.set(
-        [
-          (-dx * inverse * 0.5 + 0.5) * 255,
-          (-dy * inverse * 0.5 + 0.5) * 255,
-          (inverse * 0.5 + 0.5) * 255,
-          255,
-        ],
-        i,
-      )
+      normals[i] = (-dx * inverse * 0.5 + 0.5) * 255
+      normals[i + 1] = (-dy * inverse * 0.5 + 0.5) * 255
+      normals[i + 2] = (inverse * 0.5 + 0.5) * 255
+      normals[i + 3] = 255
       // The lightmap ignores normal maps, so part of the relief is painted in as light from above.
       const shade = 1 - Math.max(-0.35, Math.min(0.35, dy * 0.55))
       for (let c = 0; c < 3; c++) albedo[i + c] = Math.min(255, albedo[i + c]! * shade)

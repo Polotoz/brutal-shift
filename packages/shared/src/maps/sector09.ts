@@ -201,6 +201,11 @@ export const SECTOR_09: MapDefinition = {
       volumes: [{ min: [-30.5, -0.5, -19], max: [-17, 12.5, 19] }],
       reflections: [-23, 3, -11],
     },
+    {
+      id: 'sector-09-transfer',
+      volumes: [{ min: [-30.5, -0.5, -38], max: [30.5, 11.5, -19] }],
+      reflections: [1, 3.4, -29],
+    },
   ],
   reflections: [9, 4, 9],
   menuCamera: [

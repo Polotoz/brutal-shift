@@ -13,6 +13,8 @@ export default defineConfig({
   workers: 1,
   use: {
     baseURL: running ?? 'http://localhost:4173',
+    // The production setup signs its own certificate when it is tried on this computer.
+    ignoreHTTPSErrors: running?.startsWith('https://localhost') ?? false,
     viewport: { width: 640, height: 400 },
     // Same layout with a quarter of the pixels: software rendering is slow.
     deviceScaleFactor: 0.5,

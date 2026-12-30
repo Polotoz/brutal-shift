@@ -609,10 +609,8 @@ def save(pixels, kind):
     file = options.output / f'{options.name}-{kind}'
     picture.save(f'{file}.png')
     space = ['--format', 'R8G8B8_SRGB', '--assign-tf', 'srgb'] if kind == 'color' else ['--format', 'R8G8B8_UNORM', '--assign-tf', 'linear']
-    if kind == 'normal':
-        packing = ['--encode', 'uastc', '--uastc-quality', '2', '--uastc-rdo', '--uastc-rdo-l', '1.5', '--zstd', '20', '--normalize']
-    else:
-        packing = ['--encode', 'basis-lz', '--clevel', '3', '--qlevel', '230']
+    # Compared in the game: the format of the baked light, ten times heavier, shows no difference on relief.
+    packing = ['--encode', 'basis-lz', '--clevel', '3', '--qlevel', '255' if kind == 'normal' else '230']
     threads = ['--threads', str(options.threads)]
     subprocess.run(['ktx', 'create', *space, '--generate-mipmap', *packing, *threads, f'{file}.png', f'{file}.ktx2'], check=True)
 

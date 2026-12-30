@@ -80,8 +80,8 @@ Each model has three parts at most: `body`, `slide` which moves when firing, and
 `-far` files have about a seventh of the triangles, for pickups and for other players, and share the same textures.
 Nothing comes from a third party, and none of them copies a real weapon.
 
-Color is 2048 pixels wide, relief and roughness 1024: at full size, relief alone was 12 MB of a 20 MB download. All of it
-is now 11 MB, plus 5 MB for the operators, and the menu waits for it.
+Color is 2048 pixels wide, relief and roughness 1024: at full size, relief alone was 12 MB of a 20 MB download. With
+the operators and the props, all of it is now 12 MB, and the menu waits for it.
 
 ## Operators
 
@@ -106,7 +106,9 @@ three seconds, with the lamps off: nobody must take them for opponents.
 Physically based, from CC0 scans ([ASSET_LICENSES.md](ASSET_LICENSES.md)). Each one has a color map (sRGB), a normal map
 and one packed map (occlusion, roughness, metalness), at real scale: `tile` in `materials.json` is its size in meters.
 Averages are brought to a known brightness so that all materials answer alike to the light.
-KTX2 stays compressed in the memory of the graphics card: UASTC for relief, the smaller ETC1S for the rest. The decoder
+KTX2 stays compressed in the memory of the graphics card: UASTC for the baked light, the smaller ETC1S for the rest. Relief
+in ETC1S takes a fifth of the space, and pictures of twelve places and of the six weapons showed no difference. The baked light
+in ETC1S puts mauve and green stains on grey walls: do not try it again. The decoder
 writes functions as it runs, which the security policy of the site forbids. It is therefore alone in a worker with its
 own address and policy (`textureLoader.ts`, `deploy/Caddyfile`). Browser tests use the policies of production.
 
@@ -276,6 +278,7 @@ to 10 frames per second within one evening, with the speed of the processor: onl
 TERMINAL 47 before it was modelled, in a window of 1858×959: LOW 4.8 to 7.3 ms, MEDIUM 8.2 to 9.7 ms, HIGH 16.2 to
 18.0 ms in `terminal-hall`, `terminal-vault`, `terminal-sump` and `terminal-platform`.
 
-SECTOR 09 downloads 15 MB of models and light, and up to 19 MB of materials that the other maps share. Those need 5 to
-13 MB each. The production web server compresses the models, the development one does not. 144 pictures per second need less than
+A first visit downloads 40 MB from the production web server: 16 MB of models and light for SECTOR 09, 10 MB of materials that the
+other maps share, 12 MB of weapons and operators, 2 MB of code. Another map adds 5 to 13 MB. The production image
+compresses models and code in advance (`scripts/precompress.ts`), the development server does not. 144 pictures per second need less than
 6.9 ms: LOW is close to it on this integrated chip. No dedicated graphics card was measured.

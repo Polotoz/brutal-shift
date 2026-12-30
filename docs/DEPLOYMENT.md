@@ -16,6 +16,13 @@ docker compose -f deploy/docker-compose.yml up --build
 
 Open http://localhost:8080. Only this computer can reach it. It can run next to `pnpm dev`.
 
+With `SITE_ADDRESS=localhost` in front of the command, https://localhost:8443 works as online, with a certificate that the
+browser does not know. Every browser test can run against it:
+
+```bash
+BASE_URL=https://localhost:8443 pnpm test:e2e
+```
+
 ## Put it online
 
 On a server whose ports 80 and 443 are open, with a domain name pointing to it:

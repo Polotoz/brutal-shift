@@ -8,6 +8,7 @@ FROM base AS build
 RUN pnpm install --frozen-lockfile
 # The game server is on the same site as the client.
 RUN VITE_SERVER_URL=/ pnpm build
+RUN node scripts/precompress.ts apps/client/dist
 
 FROM caddy:2-alpine AS web
 COPY deploy/Caddyfile /etc/caddy/Caddyfile

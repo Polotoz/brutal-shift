@@ -114,12 +114,8 @@ def write(name: str, kind: str, pixels: np.ndarray) -> None:
         image.save(source)
         space = ['--format', f'{channels}_{"SRGB" if kind == "color" else "UNORM"}']
         space += ['--assign-tf', 'srgb' if kind == 'color' else 'linear']
-        # Relief shows compression artifacts at once: it gets the better, larger format.
-        packing = (
-            ['--encode', 'uastc', '--uastc-quality', '2', '--uastc-rdo', '--uastc-rdo-l', '1.5', '--zstd', '20']
-            if kind == 'normal'
-            else ['--encode', 'basis-lz', '--clevel', '2', '--qlevel', '190']
-        )
+        # Four times lighter than UASTC, and compared in the game: no visible difference on relief.
+        packing = ['--encode', 'basis-lz', '--clevel', '2', '--qlevel', '255' if kind == 'normal' else '190']
         subprocess.run(['ktx', 'create', *space, *packing, '--generate-mipmap', source, target], check=True)
     print(f'{target.name}: {image.width} px, {target.stat().st_size / 1024:.0f} KB', flush=True)
 

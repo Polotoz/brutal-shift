@@ -28,24 +28,28 @@ are no [accounts](ACCOUNTS.md) in this mode: passwords would travel in clear.
 ## Host on Windows with WSL2
 
 By default WSL2 has its own private network, which other computers cannot reach: an address like `172.22.x.x` only opens on
-the host. On the network of a company, ask those who run it first: it may also keep computers apart. Two ways out, both changing Windows
-settings, so do them yourself and only on a network you trust:
+the host. On the network of a company, ask those who run it first: it may also keep computers apart. Both ways out change
+Windows settings, so do them yourself and only on a network you trust.
 
-- Mirrored networking (Windows 11): `networkingMode=mirrored` under `[wsl2]` in `%UserProfile%\.wslconfig`, then
-  `wsl --shutdown`. The Windows firewall must still accept the port.
-- Or a port forwarded by Windows, from an administrator PowerShell. `<wsl ip>` is what `hostname -I` prints in WSL:
+**Windows 10 and 11: forward the port.** `pnpm lan` prints these two commands with the right address and port, for a
+PowerShell opened as administrator:
 
 ```powershell
 netsh interface portproxy add v4tov4 listenport=8080 listenaddress=0.0.0.0 connectport=8080 connectaddress=<wsl ip>
-New-NetFirewallRule -DisplayName "BRUTAL SHIFT LAN" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private
+New-NetFirewallRule -DisplayName "BRUTAL SHIFT LAN" -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress LocalSubnet -Action Allow
 ```
 
-Then give the address of Windows on the network: `pnpm lan <Windows address>`. To undo it afterwards:
+The rule only lets in computers of the same network, whether Windows calls it private or public. Then give the address of
+Windows on the network, which `ipconfig` shows: `pnpm lan <Windows address>`. The address of WSL2 changes when Windows
+restarts: undo the first command and run it again. To undo both afterwards:
 
 ```powershell
 netsh interface portproxy delete v4tov4 listenport=8080 listenaddress=0.0.0.0
 Remove-NetFirewallRule -DisplayName "BRUTAL SHIFT LAN"
 ```
+
+**Windows 11 only: mirrored networking.** `networkingMode=mirrored` under `[wsl2]` in `%UserProfile%\.wslconfig`, then
+`wsl --shutdown`. The Windows firewall must still accept the port.
 
 ## Verified
 

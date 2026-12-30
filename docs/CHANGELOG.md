@@ -28,7 +28,8 @@
 - Whoever dies falls the way the last hit pushed them, drops the weapon, and stays on the floor for a moment with the lamps
   off. Hits shake whoever takes them, according to the weapon.
 - Doors between modelled rooms: half of their frame was black.
-- The production web server compresses the models: a map downloads 5 to 15 MB instead of 7 to 25.
+- Lighter downloads: 40 MB for a first visit instead of 55, with the same pictures. Relief takes a fifth of the space, and models
+  and code are compressed in advance, as much as possible, when the production image is built.
 - Changing map often no longer fills the memory of the graphics card: the painted texts of each map stayed in it.
 - Changing map takes 2 s instead of 3 with the modelled rooms: materials are kept from one map to the next, and the
   reflections of a room only draw what is around it.
@@ -36,7 +37,8 @@
   times faster, and the sounds are made while the map arrives.
 - HIGH uses FXAA instead of MSAA: about 10 ms less per frame on integrated graphics. MSAA remains a custom choice.
 - Accounts: an answer of the server that stops halfway is now reported.
-- The server stops with an explanation when its port is taken. `pnpm lan` says when WSL hides the party from other computers.
+- The server stops with an explanation when its port is taken. `pnpm lan` prints the Windows commands that let other
+  computers in when it runs in WSL.
 
 ## 0.9.0 (2026-12-29)
 

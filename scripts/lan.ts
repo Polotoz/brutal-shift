@@ -40,16 +40,18 @@ for (const program of programs)
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => programs.forEach((program) => program.kill()))
 
-// By default WSL has a network of its own, inside the computer.
-const isHidden = process.env.WSL_DISTRO_NAME !== undefined && found.includes(address)
 console.log(`
-  LAN PARTY: ${isHidden ? 'for now, only this computer can open' : 'everyone on this network opens'}
+  LAN PARTY: everyone on this network opens
     ${site}
-  ${
-    isHidden
-      ? 'This is WSL: other computers need a change in Windows first, see docs/LAN_PARTY.md.'
-      : 'Anyone who can reach this address can play.'
-  } Ctrl+C ends the party.`)
+  Anyone who can reach this address can play. Ctrl+C ends the party.`)
+// By default WSL has a network of its own, inside the computer, and another address after each restart.
+if (process.env.WSL_DISTRO_NAME !== undefined)
+  console.log(`
+  This is WSL: Windows must let the other computers in. From a PowerShell opened as administrator, on a network you trust:
+    netsh interface portproxy add v4tov4 listenport=${port} listenaddress=0.0.0.0 connectport=${port} connectaddress=${found[0]}
+    New-NetFirewallRule -DisplayName "BRUTAL SHIFT LAN" -Direction Inbound -Protocol TCP -LocalPort ${port} -RemoteAddress LocalSubnet -Action Allow
+  They then open the address that Windows has on the network (ipconfig)${found.includes(address) ? `, not ${address}: start again with\n    pnpm lan <that address> ${port}` : ''}.
+  To close it again afterwards, see docs/LAN_PARTY.md.`)
 
 function fail(reason: string): never {
   console.error(reason)

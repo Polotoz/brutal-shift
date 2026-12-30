@@ -4,6 +4,7 @@
 
 # A domain name turns HTTPS on by itself. `:80` serves plain HTTP under any name.
 {$SITE_ADDRESS::80} {
+	# For browsers without Brotli: the others get the files of scripts/precompress.ts.
 	encode
 	# Not in the usual list, and three times lighter. The textures (ktx2) are already compressed.
 	@models path *.glb
@@ -43,5 +44,7 @@
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
 	header @unhashed Cache-Control no-cache
 	root * /srv
-	file_server
+	file_server {
+		precompressed br
+	}
 }

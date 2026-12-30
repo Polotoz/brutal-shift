@@ -1,6 +1,6 @@
 # Project status
 
-Updated 2026-12-29.
+Updated 2026-12-30.
 
 **Current state**: the weapons and the three newest maps were played by the owner, who then asked for better players, jumps,
 frame times, and maps in the quality of the reactor chamber. All of it is built and waits for a playtest.
@@ -53,23 +53,23 @@ frame times, and maps in the quality of the reactor chamber. All of it is built 
 
 ## Verification
 
-Last full run: 2026-12-29. The lines marked (0.8.0) were not run again since.
+Last full run: 2026-12-30. The lines marked (0.8.0) were not run again since.
 
 | Check                                                                                                            | Result                                                                                                                                                                      |
 | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm lint`, `pnpm typecheck`                                                                                    | Pass                                                                                                                                                                        |
 | `pnpm test`                                                                                                      | 847 of 847. Five more only concern maps with flags and are skipped for the others. The bot tests time out when something else uses the processor                            |
-| `pnpm test:e2e` (production build and security policies, Chromium)                                               | 19 of 20 in 18 minutes, without a graphics card. The one about accounts asked the server while the page was frozen: corrected, it passed twice                              |
+| `pnpm test:e2e` against the production containers, HTTPS with a local certificate, Chromium                      | 20 of 20, in several runs, without a graphics card                                                                                                                          |
 | The six weapons: carried and fired                                                                               | Looked at frame by frame in HIGH, in Chrome on an Intel Iris Xe                                                                                                             |
 | The three operators: standing, running, strafing, in the air, aiming up and down, and in a match with seven bots | Looked at in HIGH, in Chrome on an Intel Iris Xe                                                                                                                            |
 | The seven maps: their views, and pictures from every spawn point                                                 | Looked at in HIGH, in Chrome on an Intel Iris Xe                                                                                                                            |
 | Whole matches between bots                                                                                       | CRUSHER 63: 8 with flags, 3 won by FURNACE and 5 by COOLANT, in 4 to 7 minutes. CISTERN 26: 4 duels. EXHAUST 88: 2 since bots brake at the edge, one death in ten is a fall |
 | Matches with seven bots in the seven maps, HIGH, in Chrome on an Intel Iris Xe, 1858×903                         | 56 to 60 frames per second, see [VISUAL_PIPELINE.md](VISUAL_PIPELINE.md). One match was watched until its end                                                               |
-| Compression and caching of the production web server                                                             | Models are three times lighter, identical once received, and not sent again                                                                                                 |
-| (0.8.0) Production containers on other ports, on this computer                                                   | 20 of 20 with the same tests. Accounts survive a restart, the rest of the disk is read-only                                                                                 |
+| Compression and limits of the production web server                                                              | The 43 compressed files give back the originals. Invented addresses do not get around the limits, and the game server cannot be reached directly                            |
+| (0.8.0) Restart of the production containers                                                                     | Accounts survive it, the rest of the disk is read-only                                                                                                                      |
 | (0.8.0) `pnpm room`, from the Docker image                                                                       | The room is built again entirely                                                                                                                                            |
 | (0.8.0) Chrome on Windows, Intel Iris Xe, 1858×959, in TERMINAL 47                                               | LOW 4.8 to 7.3 ms, MEDIUM 8.2 to 9.7 ms, HIGH 16.2 to 18.0 ms per frame                                                                                                     |
-| (0.8.0) LAN party                                                                                                | Played in an isolated network without the Internet, on one computer                                                                                                         |
+| `pnpm lan` in WSL                                                                                                | Two simulated players meet, on one computer. Windows reaches the address of WSL                                                                                             |
 | (0.8.0) Chrome on Windows, Intel Iris Xe, 1858×903, in the reactor chamber                                       | LOW 6.4 to 7.7 ms, MEDIUM 11 to 13 ms, HIGH 19 to 24 ms per frame, see [VISUAL_PIPELINE.md](VISUAL_PIPELINE.md)                                                             |
 
 Pending verification:
@@ -81,8 +81,8 @@ Pending verification:
 - Rooms with real people on different machines and networks. So far: simulated players and simulated latency.
 - 144 FPS on a mid-range gaming GPU: no dedicated graphics card was available.
 - Safari on a Mac: only its engine, WebKit, was tested, on Linux.
-- Firefox and WebKit since 0.6.0, and with a real graphics card: the textures of the reactor chamber were only decoded in
-  Chromium.
+- Firefox beyond three tests (two players, movement, weapons), and with a real graphics card. WebKit since 0.6.0: it does not
+  start on the current computer.
 - HTTPS with a real domain name.
 - LAN party from a second physical computer, and the Windows commands of [LAN_PARTY.md](LAN_PARTY.md).
 - New modes, mutators and spectators with people. TERMINAL 47 was only played by bots: 12 simulated matches, all
@@ -94,7 +94,7 @@ Pending verification:
 
 - HIGH gives 56 to 60 FPS on an Intel Iris Xe in 1858×903, at 80 to 100% of the resolution. TERMINAL 47 is the slowest.
   MEDIUM stays the default for that reason. The render resolution setting above 1 is beyond this chip in HIGH.
-- The first visit downloads about 50 MB: 15 MB of rooms, 17 MB of weapons and operators, up to 19 MB of materials. Another
+- The first visit downloads 40 MB: 16 MB of rooms, 12 MB of weapons and operators, 10 MB of materials, 2 MB of code. Another
   map then adds 5 to 13 MB.
 - With packet loss, other players sometimes freeze for an instant, then catch up.
 - Above a ping of about 180 ms, instant weapons no longer hit what the screen shows.
@@ -106,7 +106,7 @@ Pending verification:
 - Friends can inflate a ranking by losing on purpose in an open duel.
 - Accounts need HTTPS as soon as the site is public. A forgotten password cannot be recovered.
 - Changing map takes about 2 s on the reference computer, most of it to decode the light of the rooms.
-- The client is 5.7 MB of JavaScript (2.1 MB compressed), mostly the Rapier physics engine.
+- The client is 5.7 MB of JavaScript (1.6 MB compressed), mostly the Rapier physics engine.
 
 ## Technical debt
 
@@ -124,7 +124,7 @@ See [DECISIONS.md](DECISIONS.md). The two to know: player sweeps do not use Rapi
 ## Next recommended tasks
 
 1. Playtest of 0.9: the seven modelled maps, the jumps, the announcer, and frame times on other computers.
-2. Lighter downloads before the game is public: about 50 MB for the first visit.
+2. Put the game online: the owner chooses a machine and a domain name, then follows [DEPLOYMENT.md](DEPLOYMENT.md).
 3. Decide what "advanced map tooling" and "community features" should be, or drop them.
 
 ## Local development commands

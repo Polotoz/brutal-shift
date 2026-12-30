@@ -1,4 +1,11 @@
-import type { MapId, MatchPhase, ModeId, PlayerSnapshot, RoomSnapshot } from '@brutal-shift/shared'
+import type {
+  MapId,
+  MatchPhase,
+  ModeId,
+  OperatorId,
+  PlayerSnapshot,
+  RoomSnapshot,
+} from '@brutal-shift/shared'
 import { schema, t, type SchemaType } from '@colyseus/schema'
 
 /*
@@ -11,6 +18,7 @@ export const PlayerRecord = schema(
     name: t.string(),
     seat: t.uint8(),
     team: t.uint8(),
+    operator: t.string<OperatorId>(),
     connected: t.boolean(),
     isBot: t.boolean(),
     x: t.float32(),

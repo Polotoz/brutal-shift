@@ -21,7 +21,7 @@ MAP_MATERIALS = {
 class Hall:
     """Turns the brushes of the map into walls, floors and boxes.
 
-    `alcoves`: (wall, its plane, place along it, width, bottom, top, what is inside).
+    `alcoves`: (wall, its plane, place along it, width, bottom, top, what is inside or the function that draws it).
     `trenches`: (x0, x1, z0, z1) holes in the drawn floor, to be filled by the room.
     `is_custom(brush)`: true for brushes that have their own model, which it may draw.
     """
@@ -70,7 +70,8 @@ class Hall:
                 for surface in surfaces:
                     k.polygon(material, surface['points'], surface['normal'])
         for alcove in self.alcoves:
-            (shutter if alcove[-1] == 'shutter' else hollow)(k, self.lights, *alcove)
+            kind = alcove[-1]
+            (kind if callable(kind) else shutter if kind == 'shutter' else hollow)(k, self.lights, *alcove)
 
     def is_rock(self, brush):
         """Walls carved in the ground, and the ceiling."""
@@ -114,7 +115,7 @@ class Hall:
         holes = [
             (center - width / 2, center + width / 2, bottom, top)
             for turn, place, center, width, bottom, top, _ in self.alcoves
-            if turn == yaw and place == plane and y[0] >= 0
+            if turn == yaw and place == plane and bottom < y[1] and top > y[0]
         ]
         heights = [h for h in (-2.9, 2.9, 5.8, 8.8, 11.8, 14.8) if y[0] + 0.6 < h < y[1] - 0.6]
         levels = sorted({*y, *heights, *(h for a, b, *hs in holes if a < along[1] and b > along[0] for h in hs if y[0] < h < y[1])})
@@ -212,9 +213,11 @@ def slope(k, brush, surfaces):
             k.polygon('concreteFrame', points, normal)
 
 
-def panel(k, material, width, height, gap=0.012, depth=0.07):
+def panel(k, material, width, height, gap=0.012, depth=0.07, foot=0.0, head=0.0):
+    """`foot` and `head`: how far the back goes down and up, where the floor or the ceiling stops at the wall: the joint
+    would show what is beyond."""
     half = width / 2
-    k.polygon('concreteFrame', [(-half, 0, -depth), (half, 0, -depth), (half, height, -depth), (-half, height, -depth)], (0, 0, 1), 0.1)
+    k.polygon('concreteFrame', [(-half, -foot, -depth), (half, -foot, -depth), (half, height + head, -depth), (-half, height + head, -depth)], (0, 0, 1), 0.1)
     k.box(material, (-half + gap, half - gap), (gap, height - gap), (-depth, 0), 0.028, '-z')
     if width > 2 and height > 2:
         # Lifting anchors, as left by the crane that placed it.
@@ -319,7 +322,7 @@ def hollow(k, lights, yaw, plane, along, width, y0, y1, kind):
         count = round(width / 0.3)
         for i in range(1, count):
             at = -half + width * i / count
-            k.tube('oxidizedSteel', [(at, 0.1, -0.05), (at, height - 0.1, -0.05)], 0.018, 6, density=0.7)
+            k.tube('oxidizedSteel', [(at, 0.1, -0.05), (at, height - 0.1, -0.05)], 0.018, 5, density=0.7)
         k.box('oxidizedSteel', (-half + 0.1, half - 0.1), (height * 0.5 - 0.025, height * 0.5 + 0.025), (-0.075, -0.03), 0.004)
         {'transformer': transformer, 'pipes': pipework, 'furnace': furnace, 'coils': coils}[kind](k, half, height, depth)
         lamp, color, power = {
@@ -369,7 +372,7 @@ def transformer(k, half, height, depth):
         k.box('paintGrey', (x - 0.012, x + 0.012), (0.24, height * 0.55), (-0.38, -0.22), 0)
     for x in (-half * 0.35, 0, half * 0.35):
         with k.at(x, height * 0.62, -0.62):
-            k.lathe('rust', [p for j in range(5) for p in ((0.05, j * 0.09), (0.11, j * 0.09 + 0.03), (0.05, j * 0.09 + 0.06))] + [(0.03, 0.48), (0, 0.5)], 14)
+            k.lathe('rust', [p for j in range(5) for p in ((0.05, j * 0.09), (0.11, j * 0.09 + 0.03))] + [(0.05, 0.45), (0, 0.5)], 9)
         k.tube('rubber', [(x, height * 0.62 + 0.46, -0.62), (x, height - 0.3, -0.62), (x + 0.3, height - 0.2, -0.95)], 0.025, 6)
     k.box('hazard', (-0.3, 0.3), (0.5, 0.72), (-0.215, -0.205), 0, '-z')
 
@@ -383,7 +386,7 @@ def pipework(k, half, height, depth):
         material = ('rust', 'brushedSteel', 'oxidizedSteel', 'paintRed', 'copper')[i % 5]
         z = -0.72 + (i % 3) * 0.12
         with k.at(x, 0, z):
-            k.tube(material, [(0, 0, 0), (0, height, 0)], r, 14)
+            k.tube(material, [(0, 0, 0), (0, height, 0)], r, 12)
             with k.at(y=height * (0.3 + 0.2 * (i % 3))):
                 k.flange('darkMetal', r, 0.05, 8)
             if i % 4 == 2:
@@ -422,14 +425,14 @@ def coils(k, half, height, depth):
             k.tube('copper', [(side, y, -0.4), (side, y + 0.22, -0.4)], 0.035, 8)
 
 
-def trough(k, x, y, z, length, yaw):
+def trough(k, x, y, z, length, yaw, lamp='lampCold'):
     """Industrial fluorescent fixture, two tubes under a folded reflector."""
     half = length / 2
     with k.at(x, y, z, yaw=yaw):
         k.box('darkMetal', (-0.16, 0.16), (0.05, 0.2), (-half, half), 0.015)
         for side in (-1, 1):
             k.beam('paintGrey', (side * 0.25, -0.02, -half), (side * 0.25, -0.02, half), 0.26, 0.02, 0, (side * 0.6, 1, 0))
-            k.tube('lampCold', [(side * 0.11, -0.03, -half + 0.06), (side * 0.11, -0.03, half - 0.06)], 0.028, 8, caps=True)
+            k.tube(lamp, [(side * 0.11, -0.03, -half + 0.06), (side * 0.11, -0.03, half - 0.06)], 0.028, 8, caps=True)
         for end in (-half, half):
             k.box('darkMetal', (-0.36, 0.36), (-0.1, 0.1), (end - 0.03, end + 0.03), 0.01)
             k.tube('darkMetal', [(0, 0.2, end * 0.8), (0, 0.8, end * 0.8)], 0.015, 5)

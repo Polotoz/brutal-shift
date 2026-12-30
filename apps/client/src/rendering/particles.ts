@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { changing, type ChangingValues } from './changingValues.ts'
 import { createCloudTexture } from './textures.ts'
 
 export interface ParticleOptions {
@@ -21,9 +22,9 @@ export class Particles {
   private readonly fadeIn: number
   private readonly state: Float32Array
   private readonly geometry = new THREE.BufferGeometry()
-  private readonly position: THREE.BufferAttribute
-  private readonly color: THREE.BufferAttribute
-  private readonly size: THREE.BufferAttribute
+  private readonly position: ChangingValues
+  private readonly color: ChangingValues
+  private readonly size: ChangingValues
   private readonly material: THREE.ShaderMaterial
   /** Emits only one out of this many. */
   thinning = 1
@@ -37,12 +38,10 @@ export class Particles {
     this.fadeIn = fadeIn
     // Per particle: velocity xyz, drag, gravity, age, life, first size, last size, opacity.
     this.state = new Float32Array(capacity * 10)
-    this.position = new THREE.BufferAttribute(new Float32Array(capacity * 3), 3)
-    this.color = new THREE.BufferAttribute(new Float32Array(capacity * 4), 4)
-    this.size = new THREE.BufferAttribute(new Float32Array(capacity), 1)
-    this.geometry.setAttribute('position', this.position)
-    this.geometry.setAttribute('tint', this.color)
-    this.geometry.setAttribute('size', this.size)
+    this.position = changing(capacity, 3)
+    this.color = changing(capacity, 4)
+    this.size = changing(capacity, 1)
+    this.send()
     this.material = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -87,8 +86,8 @@ export class Particles {
     const { position, velocity, color, opacity, size, life, drag = 0, gravity = 0 } = options
     const i = this.next
     this.next = (this.next + 1) % this.capacity
-    this.position.setXYZ(i, position.x, position.y, position.z)
-    this.color.setXYZW(i, color.r, color.g, color.b, opacity)
+    this.position.values.setXYZ(i, position.x, position.y, position.z)
+    this.color.values.setXYZW(i, color.r, color.g, color.b, opacity)
     this.state.set(
       [
         velocity?.x ?? 0,
@@ -113,7 +112,8 @@ export class Particles {
     if (!this.points.visible) return
     this.alive = 0
     this.material.uniforms.scale!.value = pixelsPerMeter
-    const { state, position } = this
+    const { state } = this
+    const position = this.position.values
     for (let i = 0; i < this.capacity; i++) {
       const s = i * 10
       const life = state[s + 6]!
@@ -122,7 +122,7 @@ export class Particles {
       state[s + 5] = age
       if (age >= life) {
         state[s + 6] = 0
-        this.size.setX(i, 0)
+        this.size.values.setX(i, 0)
         continue
       }
       this.alive++
@@ -137,12 +137,16 @@ export class Particles {
         position.getZ(i) + state[s + 2]! * dt,
       )
       const progress = age / life
-      this.size.setX(i, state[s + 7]! + (state[s + 8]! - state[s + 7]!) * Math.sqrt(progress))
+      this.size.values.setX(i, state[s + 7]! + (state[s + 8]! - state[s + 7]!) * Math.sqrt(progress))
       const appeared = progress < this.fadeIn ? progress / this.fadeIn : 1
-      this.color.setW(i, state[s + 9]! * appeared * (1 - progress) ** 1.5)
+      this.color.values.setW(i, state[s + 9]! * appeared * (1 - progress) ** 1.5)
     }
-    position.needsUpdate = true
-    this.color.needsUpdate = true
-    this.size.needsUpdate = true
+    this.send()
+  }
+
+  private send(): void {
+    this.geometry.setAttribute('position', this.position.next())
+    this.geometry.setAttribute('tint', this.color.next())
+    this.geometry.setAttribute('size', this.size.next())
   }
 }

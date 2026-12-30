@@ -113,6 +113,26 @@ describe('jumping', () => {
     expect(s.step({ ...IDLE, jump: true }).jumped).toBe(true)
   })
 
+  it('forgives a jump just after a ledge, but not later nor after another jump', () => {
+    const jumpAfter = (ticks: number) => {
+      const s = new Sandbox([box([-5, 0, -5], [5, 10, 5])], vec3(0, 10, 0))
+      while (s.state.grounded) s.step(FORWARD)
+      s.run(ticks, FORWARD)
+      return s.run(20, { ...FORWARD, jump: true }).filter(({ jumped }) => jumped).length
+    }
+    expect(jumpAfter(6)).toBe(1)
+    expect(jumpAfter(14)).toBe(0)
+    const s = new Sandbox([FLOOR])
+    expect(s.run(12, { ...IDLE, jump: true }).filter(({ jumped }) => jumped)).toHaveLength(1)
+  })
+
+  it('does not add a jump to a throw', () => {
+    const s = new Sandbox([FLOOR])
+    s.state.velocity.y = 9
+    s.state.grounded = false
+    expect(s.run(12, { ...IDLE, jump: true }).filter(({ jumped }) => jumped)).toHaveLength(0)
+  })
+
   it('gains speed well beyond the base speed through strafe jumping', () => {
     const s = new Sandbox([FLOOR])
     s.run(60, FORWARD)

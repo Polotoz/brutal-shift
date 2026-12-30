@@ -2,8 +2,10 @@ import {
   decodeEffects,
   MAP_IDS,
   NETWORK,
+  operatorOfSeat,
   parseMode,
   parseMutators,
+  parseOperator,
   WEAPON_IDS,
   type Effect,
   type FlagSnapshot,
@@ -51,7 +53,7 @@ export interface ReplayHeader extends Pick<
 }
 
 /** What stays the same from one snapshot to the next. */
-type Identity = Pick<PlayerSnapshot, 'name' | 'seat' | 'team' | 'isBot'> & { id: string }
+type Identity = Pick<PlayerSnapshot, 'name' | 'seat' | 'team' | 'operator' | 'isBot'> & { id: string }
 export type ReplayEvent =
   { effects: Effect[] } | { kill: RoomMessages['kill'] } | { flag: RoomMessages['flag'] }
 
@@ -80,11 +82,12 @@ const toRecord = (type: number, content: Uint8Array): Uint8Array => {
   return bytes
 }
 
-const identify = ([id, { name, seat, team, isBot }]: [string, PlayerSnapshot]): Identity => ({
+const identify = ([id, { name, seat, team, operator, isBot }]: [string, PlayerSnapshot]): Identity => ({
   id,
   name,
   seat,
   team,
+  operator,
   isBot,
 })
 export const writeRoster = (state: RoomSnapshot): string =>
@@ -195,7 +198,9 @@ function readRoster(value: unknown): Identity[] {
     check(isRecord(entry))
     const { id, name, seat, team, isBot } = entry
     check(isShortText(id) && isShortText(name) && isWhole(seat, 256) && isWhole(team, 2))
-    return { id, name, seat, team, isBot: isBot === true }
+    // Recordings made before players could choose have none.
+    const operator = parseOperator(entry.operator) ?? operatorOfSeat(seat)
+    return { id, name, seat, team, operator, isBot: isBot === true }
   })
   check(new Set(roster.map(({ id }) => id)).size === roster.length)
   return roster

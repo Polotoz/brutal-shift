@@ -9,95 +9,28 @@ import {
   type WeaponId,
 } from '@brutal-shift/shared'
 import * as THREE from 'three'
-import {
-  assemble,
-  block,
-  PAINT,
-  part,
-  post,
-  profile,
-  solid,
-  type Part,
-  type PropMaterials,
-} from './modelKit.ts'
-import { WEAPON_GLOW, type Arsenal } from './weaponModels.ts'
-
-interface Shape {
-  body: Part[]
-  glow: Part[]
-}
+import { assemble, PAINT, part, type PropMaterials } from './modelKit.ts'
+import { ChangingValues } from './changingValues.ts'
+import { WEAPON_GLOW, type Arsenal, type PartName, type PropName } from './weaponModels.ts'
 
 const GLOW_HEALTH = '#cfe9d8'
 const GLOW_ARMOR = '#ffb020'
 
-/** Pressurized canister: the bigger, the more health. */
-const canister = (scale: number, color: string): Shape => ({
-  body: [
-    post(color, [0, 0], [-0.2 * scale, 0.2 * scale], 0.13 * scale, 12),
-    post(PAINT.dark, [0, 0], [0.2 * scale, 0.27 * scale], 0.13 * scale, 12, 0.07 * scale),
-    post(PAINT.dark, [0, 0], [-0.27 * scale, -0.2 * scale], 0.07 * scale, 12, 0.13 * scale),
-    post(PAINT.steel, [0, 0], [0.27 * scale, 0.32 * scale], 0.035 * scale, 8),
-  ],
-  glow: [
-    post(GLOW_HEALTH, [0, 0], [-0.09 * scale, -0.05 * scale], 0.136 * scale, 12),
-    post(GLOW_HEALTH, [0, 0], [0.05 * scale, 0.09 * scale], 0.136 * scale, 12),
-  ],
-})
-
-/** Folded breastplate. */
-const plate = (scale: number, color: string): Shape => {
-  const side = (sign: number): Part => {
-    const shape = new THREE.Shape(
-      [
-        [0, -0.26],
-        [0.2, -0.16],
-        [0.24, 0.14],
-        [0.14, 0.24],
-        [0, 0.16],
-      ].map(([x, y]) => new THREE.Vector2(x! * scale, y! * scale)),
-    )
-    const geometry = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.05 * scale,
-      bevelSize: 0.012,
-      bevelThickness: 0.012,
-      bevelSegments: 1,
-    }).rotateY(0.45)
-    // Mirroring by a half turn keeps the triangles facing outward.
-    if (sign < 0) geometry.rotateY(-0.9 + Math.PI).translate(0, 0, 0.05 * scale)
-    return part(geometry, color)
-  }
-  return {
-    body: [side(1), side(-1)],
-    glow: [
-      block(GLOW_ARMOR, [-0.02 * scale, 0.02 * scale], [-0.14 * scale, 0.1 * scale], [-0.02, 0.09 * scale]),
-    ],
-  }
-}
-
-const crate = (glow: string): Shape => ({
-  body: [
-    block(PAINT.dark, [-0.2, 0.2], [-0.13, 0.13], [-0.13, 0.13]),
-    block(PAINT.steel, [-0.215, -0.17], [-0.145, 0.145], [-0.145, 0.145]),
-    block(PAINT.steel, [0.17, 0.215], [-0.145, 0.145], [-0.145, 0.145]),
-    block(PAINT.steel, [-0.06, 0.06], [0.13, 0.155], [-0.05, 0.05]),
-  ],
-  glow: [block(glow, [-0.15, 0.15], [-0.025, 0.025], [-0.134, 0.134])],
-})
-
-const ITEM_SHAPES: Record<Exclude<ItemId, WeaponId>, () => Shape> = {
-  healthSmall: () => canister(0.6, PAINT.white),
-  healthMedium: () => canister(1, PAINT.white),
-  healthLarge: () => canister(1.4, PAINT.white),
-  overcharge: () => canister(1.8, PAINT.red),
-  armorShard: () => plate(0.7, PAINT.yellow),
-  armorLight: () => plate(1, PAINT.yellow),
-  armorHeavy: () => plate(1.4, PAINT.red),
-  riveterAmmo: () => crate(WEAPON_GLOW.riveter),
-  demolisherAmmo: () => crate(WEAPON_GLOW.demolisher),
-  lancerAmmo: () => crate(WEAPON_GLOW.lancer),
-  breacherAmmo: () => crate(WEAPON_GLOW.breacher),
-  arc9Ammo: () => crate(WEAPON_GLOW.arc9),
-  foundryAmmo: () => crate(WEAPON_GLOW.foundry),
+/** Model, size, color of its plates. The bigger, the more it gives. */
+const SUPPLIES: Record<Exclude<ItemId, WeaponId>, readonly [PropName, number, string]> = {
+  healthSmall: ['canister', 0.6, PAINT.white],
+  healthMedium: ['canister', 1, PAINT.white],
+  healthLarge: ['canister', 1.4, PAINT.white],
+  overcharge: ['canister', 1.8, PAINT.red],
+  armorShard: ['plate', 0.7, PAINT.yellow],
+  armorLight: ['plate', 1, PAINT.yellow],
+  armorHeavy: ['plate', 1.4, PAINT.red],
+  riveterAmmo: ['crate', 1, PAINT.dark],
+  demolisherAmmo: ['crate', 1, PAINT.dark],
+  lancerAmmo: ['crate', 1, PAINT.dark],
+  breacherAmmo: ['crate', 1, PAINT.dark],
+  arc9Ammo: ['crate', 1, PAINT.dark],
+  foundryAmmo: ['crate', 1, PAINT.dark],
 }
 
 const isWeapon = (id: ItemId): id is Extract<ItemId, WeaponId> =>
@@ -107,48 +40,6 @@ const itemColor = (id: ItemId): string => {
   const item = ITEMS[id]
   if (item.type === 'health') return GLOW_HEALTH
   return item.type === 'armor' ? GLOW_ARMOR : WEAPON_GLOW[item.weapon]
-}
-
-/** Practice dummy on a sliding base, as tall and wide as a player. */
-function targetShape(): Shape {
-  const disc = (color: string, radius: number, z: number): Part[] =>
-    [1, -1].map((side) =>
-      part(
-        new THREE.CylinderGeometry(radius, radius, 0.02, 20)
-          .rotateX(Math.PI / 2)
-          .translate(0, 1.06, side * z),
-        color,
-      ),
-    )
-  return {
-    body: [
-      post(PAINT.dark, [0, 0], [0, 0.09], 0.4, 12, 0.34),
-      post(PAINT.yellow, [0, 0], [0.09, 0.13], 0.31, 12),
-      post(PAINT.steel, [0, 0], [0.13, 0.66], 0.055, 10),
-      block(PAINT.steel, [-0.16, 0.16], [0.56, 0.66], [-0.07, 0.07]),
-      profile(
-        PAINT.white,
-        [
-          [-0.13, 0.66],
-          [-0.17, 1.08],
-          [-0.12, 1.38],
-          [0.12, 1.38],
-          [0.17, 1.08],
-          [0.13, 0.66],
-        ],
-        0.56,
-      ),
-      block(PAINT.dark, [-0.36, -0.27], [1.0, 1.36], [-0.1, 0.1]),
-      block(PAINT.dark, [0.27, 0.36], [1.0, 1.36], [-0.1, 0.1]),
-      ...disc(PAINT.red, 0.19, 0.172),
-      ...disc(PAINT.white, 0.13, 0.177),
-      ...disc(PAINT.red, 0.07, 0.182),
-      post(PAINT.dark, [0, 0], [1.38, 1.48], 0.06, 10),
-      post(PAINT.steel, [0, 0], [1.48, 1.74], 0.15, 10, 0.13),
-      post(PAINT.dark, [0, 0], [1.74, 1.8], 0.13, 10, 0.08),
-    ],
-    glow: [post('#ff3a24', [0, 0], [1.6, 1.65], 0.152, 10)],
-  }
 }
 
 interface TargetView {
@@ -161,65 +52,111 @@ interface TargetView {
   scale: number
 }
 
+/** Many copies of one model, each of its parts drawn at once. */
+class Copies {
+  readonly group = new THREE.Group()
+  readonly parts: {
+    name: PartName
+    mesh: THREE.InstancedMesh
+    /** From the space of its compressed vertices to the one of the model. */
+    shape: THREE.Matrix4
+    places: ChangingValues<THREE.InstancedBufferAttribute>
+  }[]
+  private readonly result = new THREE.Matrix4()
+
+  constructor(arsenal: Arsenal, model: PropName, count: number) {
+    this.group.visible = count > 0
+    this.parts = arsenal.partsOf(model).map((name) => {
+      const source = arsenal.part(model, 'far', name)
+      const { geometry, material, castShadow, matrix } = source
+      source.updateMatrix()
+      const mesh = new THREE.InstancedMesh(geometry, material, count)
+      mesh.castShadow = castShadow
+      mesh.frustumCulled = false
+      this.group.add(mesh)
+      return { name, mesh, shape: matrix, places: new ChangingValues(mesh.instanceMatrix) }
+    })
+  }
+
+  place(part: Copies['parts'][number], i: number, matrix: THREE.Matrix4): void {
+    this.result.multiplyMatrices(matrix, part.shape).toArray(part.places.values.array, i * 16)
+  }
+
+  send(): void {
+    for (const { mesh, places } of this.parts) mesh.instanceMatrix = places.next()
+  }
+
+  dispose(): void {
+    for (const { mesh } of this.parts) mesh.dispose()
+  }
+}
+
+interface SupplyView {
+  copies: Copies
+  /** Among the copies. */
+  index: number
+  size: number
+}
+
+/** Height of the bottom of the spring, meters. */
+const SPRING = 0.2
+
 /** Training targets and items of the level. */
 export class CombatProps {
   readonly group = new THREE.Group()
   private combat: Combat
-  private readonly targetBody: THREE.InstancedMesh
-  private readonly targetGlow: THREE.InstancedMesh
+  private readonly targets: Copies
+  private readonly tints: ChangingValues<THREE.InstancedBufferAttribute>
   private readonly views: TargetView[]
-  private readonly itemModels: THREE.Object3D[]
+  private readonly items: (THREE.Object3D | SupplyView)[]
+  private readonly supplies: Copies[]
   private readonly markers: THREE.Mesh
 
   constructor(combat: Combat, materials: PropMaterials, arsenal: Arsenal) {
     this.combat = combat
-    const dummy = targetShape()
     const count = combat.targets.length
-    this.targetBody = new THREE.InstancedMesh(assemble(dummy.body), materials.worldBody, count)
-    this.targetBody.castShadow = true
-    this.targetGlow = new THREE.InstancedMesh(assemble(dummy.glow), materials.glow, count)
-    for (const mesh of [this.targetBody, this.targetGlow]) {
-      mesh.frustumCulled = false
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-      this.group.add(mesh)
-    }
-    this.views = combat.targets.map((target, i) => {
-      this.targetBody.setColorAt(i, new THREE.Color(1, 1, 1))
+    this.tints = new ChangingValues(
+      new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(1), 3),
+    )
+    this.targets = new Copies(arsenal, 'target', count)
+    this.views = combat.targets.map((target) => {
       return { target, tiltX: 0, tiltZ: 0, speedX: 0, speedZ: 0, flash: 0, scale: 1 }
     })
-
-    const geometries = new Map<ItemId, Record<keyof Shape, THREE.BufferGeometry>>()
-    this.itemModels = combat.items.map(({ spawn }) => {
-      const id = spawn.item
-      const model = new THREE.Group()
-      if (isWeapon(id)) {
-        const weapon = arsenal.create(id, 'far').group
-        weapon.scale.setScalar(1.35)
-        weapon.position.z = 0.2
-        weapon.rotation.z = 0.12
-        model.add(weapon)
-      } else {
-        let geometry = geometries.get(id)
-        if (!geometry) {
-          const shape = ITEM_SHAPES[id]()
-          geometry = { body: assemble(shape.body), glow: assemble(shape.glow) }
-          geometries.set(id, geometry)
-        }
-        model.add(solid(geometry.body, materials.worldBody), new THREE.Mesh(geometry.glow, materials.glow))
+    const ids = combat.items.map(({ spawn }) => spawn.item)
+    const supplies = Map.groupBy(
+      ids.filter((id) => !isWeapon(id)),
+      (id) => SUPPLIES[id][0],
+    )
+    const copies = new Map([...supplies].map(([name, all]) => [name, createSupplies(arsenal, name, all)]))
+    this.supplies = [...copies.values()]
+    const placed = new Map<PropName, number>()
+    this.items = ids.map((id) => {
+      if (!isWeapon(id)) {
+        const [name, size] = SUPPLIES[id]
+        const index = placed.get(name) ?? 0
+        placed.set(name, index + 1)
+        return { copies: copies.get(name)!, index, size }
       }
+      const model = new THREE.Group()
+      const weapon = arsenal.create(id, 'far').group
+      weapon.scale.setScalar(1.35)
+      weapon.position.z = 0.2
+      weapon.rotation.z = 0.12
+      model.add(weapon)
       this.group.add(model)
       return model
     })
     this.markers = this.createMarkers(materials)
-    this.group.add(this.markers)
+    this.group.add(this.targets.group, ...this.supplies.map(({ group }) => group), this.markers)
   }
 
   /** Follows another combat in the same map. */
   follow(combat: Combat): void {
     this.combat = combat
-    this.targetBody.visible = this.targetGlow.visible = combat.targets.length > 0
+    this.targets.group.visible = combat.targets.length > 0
     // Some modes have no items.
-    this.markers.visible = combat.items.length > 0
+    for (const visible of [this.markers, ...this.supplies.map(({ group }) => group)])
+      visible.visible = combat.items.length > 0
   }
 
   /** The materials are shared with everything else. */
@@ -227,8 +164,7 @@ export class CombatProps {
     this.group.traverse((node) => {
       if (node instanceof THREE.Mesh) (node.geometry as THREE.BufferGeometry).dispose()
     })
-    this.targetBody.dispose()
-    this.targetGlow.dispose()
+    for (const copies of [this.targets, ...this.supplies]) copies.dispose()
   }
 
   handle(event: CombatEvent): void {
@@ -245,9 +181,39 @@ export class CombatProps {
 
   /** `behind` is the time between the displayed moment and the last tick. */
   update(dt: number, seconds: number, behind: number): void {
-    const matrix = new THREE.Matrix4()
-    const rotation = new THREE.Quaternion()
-    const color = new THREE.Color()
+    if (this.targets.group.visible) this.updateTargets(dt, behind)
+    const place = new THREE.Matrix4()
+    this.items.forEach((view, i) => {
+      const item = this.combat.items[i]
+      const isThere = item?.respawnIn === 0
+      if (view instanceof THREE.Object3D) view.visible = isThere
+      if (!isThere) {
+        if (!(view instanceof THREE.Object3D)) this.placeSupply(view, place.makeScale(0, 0, 0))
+        return
+      }
+      const [x, y, z] = item.spawn.position
+      const height = y + 0.62 + Math.sin(seconds * 2 + i) * 0.05
+      const turn = seconds * 1.4 + i
+      if (view instanceof THREE.Object3D) {
+        view.position.set(x, height, z)
+        view.rotation.y = turn
+      } else {
+        const { size } = view
+        const scale = new THREE.Vector3(size, size, size)
+        this.placeSupply(view, place.makeRotationY(turn).scale(scale).setPosition(x, height, z))
+      }
+    })
+    for (const supplies of this.supplies) supplies.send()
+  }
+
+  private placeSupply({ copies, index }: SupplyView, place: THREE.Matrix4): void {
+    for (const part of copies.parts) copies.place(part, index, place)
+  }
+
+  private updateTargets(dt: number, behind: number): void {
+    const place = new THREE.Matrix4()
+    const swaying = new THREE.Matrix4()
+    const down = new THREE.Matrix4().makeTranslation(0, -SPRING, 0)
     this.views.forEach((view, i) => {
       // Spring pulling the dummy back upright.
       const step = Math.min(dt, 1 / 30)
@@ -259,24 +225,21 @@ export class CombatProps {
       view.scale = view.target.respawnIn > 0 ? 0 : Math.min(1, view.scale + dt * 5)
 
       const { x, y, z } = targetPosition(view.target.definition, this.combat.time - behind)
-      rotation.setFromEuler(new THREE.Euler(view.tiltX, 0, view.tiltZ))
-      matrix.compose(new THREE.Vector3(x, y, z), rotation, new THREE.Vector3(1, view.scale, 1))
-      this.targetBody.setMatrixAt(i, matrix)
-      this.targetGlow.setMatrixAt(i, matrix)
-      this.targetBody.setColorAt(i, color.setScalar(1 + view.flash * 3))
+      place.makeScale(1, view.scale, 1).setPosition(x, y, z)
+      swaying
+        .makeRotationFromEuler(new THREE.Euler(view.tiltX, 0, view.tiltZ))
+        .setPosition(0, SPRING, 0)
+        .multiply(down)
+        .premultiply(place)
+      for (const part of this.targets.parts)
+        this.targets.place(part, i, part.name === 'body' ? place : swaying)
+      const tint = 1 + view.flash * 3
+      this.tints.values.setXYZ(i, tint, tint, tint)
     })
-    this.targetBody.instanceMatrix.needsUpdate = true
-    this.targetGlow.instanceMatrix.needsUpdate = true
-    this.targetBody.instanceColor!.needsUpdate = true
-
-    this.itemModels.forEach((model, i) => {
-      const item = this.combat.items[i]
-      model.visible = item?.respawnIn === 0
-      if (!item || !model.visible) return
-      const [x, y, z] = item.spawn.position
-      model.position.set(x, y + 0.62 + Math.sin(seconds * 2 + i) * 0.05, z)
-      model.rotation.y = seconds * 1.4 + i
-    })
+    const tints = this.tints.next()
+    // The base is not on the spring, and does not flash.
+    for (const { name, mesh } of this.targets.parts) if (name !== 'body') mesh.instanceColor = tints
+    this.targets.send()
   }
 
   /** Lit rings on the floor: they show where items will come back. */
@@ -288,4 +251,16 @@ export class CombatProps {
     })
     return new THREE.Mesh(assemble(rings), materials.glow)
   }
+}
+
+/** All the supplies made from one model: painted plates and lamps have the color of what they give. */
+function createSupplies(arsenal: Arsenal, model: PropName, ids: Exclude<ItemId, WeaponId>[]): Copies {
+  const copies = new Copies(arsenal, model, ids.length)
+  for (const { name, mesh } of copies.parts) {
+    if (name === 'body') continue
+    ids.forEach((id, i) =>
+      mesh.setColorAt(i, new THREE.Color(name === 'slide' ? SUPPLIES[id][2] : itemColor(id))),
+    )
+  }
+  return copies
 }

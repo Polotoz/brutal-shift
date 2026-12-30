@@ -8,7 +8,7 @@ Read [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) before changing code.
 - Never use Vue reactivity in the frame loop. `Game` receives plain copies of the settings.
 - Gameplay values live in `packages/shared/src/configuration`, maps in `packages/shared/src/maps`.
 - After changing map geometry, lights or movement values, run `pnpm bake` (lightmaps and bot paths). Tests fail if you forget.
-- SECTOR 09 has modelled rooms: after changing its geometry, lights or decals, also run `pnpm room`, see
+- The maps have modelled rooms: after changing the geometry, lights or decals of one, also run `pnpm room 32 <room...>`, see
   [docs/VISUAL_PIPELINE.md](docs/VISUAL_PIPELINE.md). Models never change collisions. Weapons: `pnpm weapons`.
 - After any visual change, look at `pnpm views` captures. Measure frame times on a real graphics card.
 - Round trigonometric results in map geometry (`quantize`): engines disagree on the last bits.

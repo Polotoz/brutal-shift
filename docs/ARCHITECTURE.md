@@ -28,7 +28,7 @@ tests             Browser tests.
 - `Combat` owns projectiles, targets and items. `Fighter` is one player's health, armor and weapons. Both are plain data.
 - Shots leave from the eyes. The client only bends the first moments of a projectile so that it seems to leave the weapon.
 - `CombatEvent` is the only thing effects, sounds and the HUD react to.
-- The weapon in hand has its own scene and camera, drawn last over a cleared depth buffer.
+- The weapon in hand has its own scene and camera, drawn over the arena on a cleared depth buffer, before bloom and FXAA.
 - A death is announced by `TrainingSession.onDeath`, whatever its cause. The simulation keeps running meanwhile.
 - Every effect is drawn once while loading (`Renderer.warmUp`): the first shot would otherwise freeze for 100 to 250 ms.
 

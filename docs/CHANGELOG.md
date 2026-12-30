@@ -4,14 +4,38 @@
 
 - FOUNDRY and COOLING of SECTOR 09 are modelled in Blender, like the reactor chamber: a burning furnace, molten metal under
   the floor and a casting crane; tiled walls, coolant tanks and evaporators. A map can have several modelled rooms. `pnpm room [samples] [room...]` builds only some of them.
+- UPPER DECK and MAINTENANCE too, so all of SECTOR 09 is modelled: armored gates, an overhead crane and a forgotten rotor
+  above; machines behind bars all along the tunnels and around the pit below.
+- The six other maps are modelled as well: a tiled rocket on its launch table in SILO 12, a submarine cut in two in
+  DRYDOCK 31, wagons and vault doors in TERMINAL 47, a riveted duct in EXHAUST 88, a bolted pump in CISTERN 26, toothed
+  rollers and belts in CRUSHER 63. Collisions are the same as before.
+- Training targets, health, armor and ammunition are modelled. A target sways on its spring when it is hit.
+- The BREACHER throws its shells, the weapon in hand lags behind quick turns, and the camera dips on landing.
+- Jumps forgive more: a jump pressed up to 120 ms before landing, or 80 ms after leaving an edge, still counts.
+- Steadier frame times: moving things no longer make the graphics card wait, and steam is animated by the graphics card.
+- Rooms that cannot be seen from where the player stands are not drawn. Supplies of the same kind are drawn at once, and
+  large rooms are made of half as many pieces.
+- An announcer: first frag, series, frags in a single life, changes of lead, last minute, last seconds, victory and defeat,
+  with their own sounds and volume.
+- New video setting, on by default: the resolution of the arena goes down for a moment when the graphics card cannot keep
+  60 frames per second. The interface stays sharp.
+- The screen is no longer smoothed twice: 3 to 6 more frames per second in HIGH on integrated graphics.
 - TRANSFER of SECTOR 09 is modelled too: freight containers, a siding, rolling doors, a monorail hoist, the coils of the
   teleporter gate and what is left of the bridge.
 - Other players and bots are operators in heavy suits, modelled in Blender: a welder, a diver and a miner in a gas mask.
   Armor, visor and lamps have the color of the player. They run, strafe, jump, land and aim with both hands on the weapon.
+- The operator others see is chosen in the menu, or left to chance.
+- Whoever dies falls the way the last hit pushed them, drops the weapon, and stays on the floor for a moment with the lamps
+  off. Hits shake whoever takes them, according to the weapon.
 - Doors between modelled rooms: half of their frame was black.
+- The production web server compresses the models: a map downloads 5 to 15 MB instead of 7 to 25.
+- Changing map often no longer fills the memory of the graphics card: the painted texts of each map stayed in it.
+- Changing map takes 2 s instead of 3 with the modelled rooms: materials are kept from one map to the next, and the
+  reflections of a room only draw what is around it.
 - Maps open faster: about 1.2 s less at startup on the reference computer. The generated textures are the same, made three
   times faster, and the sounds are made while the map arrives.
 - HIGH uses FXAA instead of MSAA: about 10 ms less per frame on integrated graphics. MSAA remains a custom choice.
+- Accounts: an answer of the server that stops halfway is now reported.
 - The server stops with an explanation when its port is taken. `pnpm lan` says when WSL hides the party from other computers.
 
 ## 0.9.0 (2026-12-29)

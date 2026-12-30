@@ -83,6 +83,7 @@ function describe(map: MapDefinition, room: ModelledRoom) {
     volumes: room.volumes,
     brushes: map.brushes,
     lights: map.bakedLights,
+    effects: map.effects,
     inside: inside.map(flatten),
     outside: outside.filter(({ material }) => material !== 'decal').map(flatten),
   }

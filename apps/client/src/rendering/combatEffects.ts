@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import type { RemoteShot } from '../networking/roomView.ts'
 import { ArcBeam } from './arcBeam.ts'
 import { assemble, PAINT, part, rod, type PropMaterials } from './modelKit.ts'
+import { ChangingValues } from './changingValues.ts'
 import { Particles } from './particles.ts'
 import { createScorchTexture } from './textures.ts'
 import { FLASH_COLORS } from './viewModel.ts'
@@ -528,6 +529,7 @@ export class CombatEffects {
 /** Burn marks on the walls, drawn in one call. The oldest are replaced first. */
 class Marks {
   readonly mesh: THREE.InstancedMesh
+  private readonly places: ChangingValues<THREE.InstancedBufferAttribute>
   private next = 0
 
   constructor(capacity: number, map: THREE.Texture, opacity: number) {
@@ -546,6 +548,7 @@ class Marks {
       capacity,
     )
     this.mesh.count = 0
+    this.places = new ChangingValues(this.mesh.instanceMatrix)
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = 2
   }
@@ -559,7 +562,7 @@ class Marks {
       this.next,
       new THREE.Matrix4().compose(position, rotation, new THREE.Vector3(size, size, 1)),
     )
-    this.mesh.instanceMatrix.needsUpdate = true
+    this.mesh.instanceMatrix = this.places.next()
     this.next = (this.next + 1) % capacity
     this.mesh.count = Math.max(this.mesh.count, this.next === 0 ? capacity : this.next)
   }

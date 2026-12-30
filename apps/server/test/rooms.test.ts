@@ -139,6 +139,19 @@ describe('rooms', () => {
     await Promise.all([host, ...guests].map((room) => room.leave()))
   })
 
+  it('everyone looks like the operator they chose, or like that of their seat', async () => {
+    const host = await create('ONE')
+    const arrive = (options: object) => ready(new Client(URL).joinById(host.roomId, options))
+    const guests = [await arrive({ operator: 'foreman' }), await arrive({ operator: { id: 'diver' } })]
+    await vi.waitFor(() => expect(host.state.players.size).toBe(3))
+    expect([...host.state.players.values()].map(({ operator }) => operator)).toEqual([
+      'foreman',
+      'foreman',
+      'lampman',
+    ])
+    await Promise.all([host, ...guests].map((room) => room.leave()))
+  })
+
   it('private rooms are never found without their code, open ones are', async () => {
     const host = await create('KRONOS')
     await expect(new Client(URL).join(ROOM_NAME)).rejects.toThrow()

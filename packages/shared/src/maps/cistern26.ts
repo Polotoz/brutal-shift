@@ -147,6 +147,9 @@ export const CISTERN_26: MapDefinition = quantize<MapDefinition>({
     { name: 'GALLERY', volume: { min: [-20, -1, -20], max: [20, 4.4, 20] } },
   ],
   reflections: [7, 2, 7],
+  rooms: [
+    { id: 'cistern-26', volumes: [{ min: [-22, -6, -22], max: [22, 15, 22] }], reflections: [7, 2, 7] },
+  ],
   menuCamera: [0, 45, 90, 135, 180, 225, 270, 315].map((degrees, i) => ({
     position: at(i % 2 === 0 ? 9.4 : 8.6, degrees, i % 2 === 0 ? 8.4 : 7.2),
     target: at(3, degrees + 150, 0.5),

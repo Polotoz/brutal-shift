@@ -27,6 +27,7 @@ import {
   type MatchPhase,
   type ModeDefinition,
   type MutatorId,
+  type OperatorId,
   type PlayerCommand,
   type PlayerSnapshot,
   type PlayerState,
@@ -80,6 +81,7 @@ export interface RemotePlayer {
   seat: number
   /** Null in modes without teams. */
   team: Team | null
+  operator: OperatorId
   connected: boolean
   weapon: WeaponId
   pose: Pose
@@ -292,11 +294,12 @@ export abstract class RoomView<Listener extends ViewListener = ViewListener> {
     this.displayed = []
     if (time === null) return this.displayed
     this.displayedAt = time - NETWORK.interpolationDelay
-    for (const [id, { name, seat, connected, weapon }] of this.room.state.players) {
+    for (const [id, { name, seat, operator, connected, weapon }] of this.room.state.players) {
       const pose = this.histories.get(id)?.at(this.displayedAt)
       if (!pose) continue
       const held = WEAPON_IDS[weapon] ?? 'riveter'
-      this.displayed.push({ id, name, seat, team: this.teamOf(id), connected, weapon: held, pose })
+      const team = this.teamOf(id)
+      this.displayed.push({ id, name, seat, team, operator, connected, weapon: held, pose })
     }
     return this.displayed
   }

@@ -33,7 +33,7 @@ THREADS = 6
 parser = argparse.ArgumentParser()
 parser.add_argument('room', type=Path)
 parser.add_argument('output', type=Path)
-parser.add_argument('--size', type=int, default=2048)
+parser.add_argument('--size', type=int, default=0, help='of the light map: 2048 unless the room asks for more')
 parser.add_argument('--samples', type=int, default=32)
 parser.add_argument('--preview', default='', help='"x,y,z,x,y,z;...": camera and target, drawn without textures')
 options = parser.parse_args()
@@ -198,6 +198,22 @@ def illuminate(lights, room):
             lamp('POINT', 'neighbor', place, light['color'], light['intensity'] / len(ends), 0.2)
 
 
+def merge(things):
+    """One object instead of many: Cycles goes through the whole picture again for each of them."""
+    copies = []
+    for thing in things:
+        copy = thing.copy()
+        copy.data = thing.data.copy()
+        bpy.context.collection.objects.link(copy)
+        copies.append(copy)
+        thing.hide_render = True
+    for thing in bpy.context.scene.objects:
+        thing.select_set(thing in copies)
+    bpy.context.view_layer.objects.active = copies[0]
+    bpy.ops.object.join()
+    return bpy.context.view_layer.objects.active
+
+
 def bake(things, image):
     for thing in bpy.context.scene.objects:
         thing.select_set(thing in things)
@@ -261,7 +277,7 @@ def preview(index, view):
     camera.data.sensor_fit = 'VERTICAL'
     camera.data.angle = math.radians(80)
     scene.camera = camera
-    scene.render.resolution_x, scene.render.resolution_y = 960, 540
+    scene.render.resolution_x, scene.render.resolution_y = (960, 540) if options.samples > 8 else (720, 405)
     scene.cycles.use_denoising = True
     scene.view_settings.view_transform = 'AgX'
     scene.view_settings.exposure = 0.9
@@ -287,7 +303,12 @@ room = json.loads(options.room.read_text())
 name = room['id']
 options.output.mkdir(parents=True, exist_ok=True)
 model = kit.Kit()
-lights = importlib.import_module(name.replace('-', '_')).build(model, room)
+# Rooms that only differ by their place share the script of their map: terminal-47-west uses terminal_47.py.
+own = name.replace('-', '_')
+script = importlib.import_module(own if (Path(__file__).parent / f'{own}.py').exists() else own.rsplit('_', 1)[0])
+options.size = options.size or getattr(script, 'LIGHTMAPS', {}).get(name, 2048)
+lights = script.build(model, room)
+model.gather()
 packed = kit.pack(model.charts, options.size)
 log(f'{len(model.charts)} charts, {packed[2]:.1f} texels per meter')
 
@@ -297,7 +318,8 @@ objects = {
     key: create(key, mesh, packed, image)
     for key, mesh in model.meshes.items()
 }
-log(f'{sum(len(o.data.polygons) for o in objects.values())} faces in {list(objects)}')
+count = lambda things: sum(len(p.vertices) - 2 for o in things for p in o.data.polygons)
+log(f'{count(objects.values())} triangles, {count(o for key, o in objects.items() if not key.startswith("detail"))} of them seen from afar')
 surroundings(room)
 if name == 'sector-09-reactor':
     plasma()
@@ -314,8 +336,8 @@ for index, view in enumerate(filter(None, options.preview.split(';'))):
 if options.preview:
     sys.exit()
 if options.samples > 0:
-    lit = [thing for key, thing in objects.items() if key != 'glass']
-    baked = bake(lit, image)
+    overlays = [thing for key, thing in objects.items() if key in ('text', 'stains')]
+    baked = bake([merge([thing for key, thing in objects.items() if key not in ('text', 'stains', 'glass')]), *overlays], image)
     log('light baked')
     save_light(denoise(baked, packed), options.output / f'{name}.ktx2')
     log('light denoised')

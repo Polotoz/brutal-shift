@@ -41,10 +41,13 @@ export function stepPlayer(
   world.depenetrate(state.position)
 
   if (!input.jump) state.jumpHeld = false
-  if (state.grounded && input.jump && (config.autoBunnyHop || !state.jumpHeld)) {
+  // Whoever was thrown into the air rises: only a fall from a ledge is forgiven.
+  const canJump = state.grounded || (state.lateJump > 0 && velocity.y <= 0)
+  if (canJump && input.jump && (config.autoBunnyHop || !state.jumpHeld)) {
     // Running up a ramp adds its vertical speed to the jump.
     velocity.y = Math.max(velocity.y, 0) + config.jumpVelocity
     state.grounded = false
+    state.lateJump = 0
     state.jumpHeld = true
     events.jumped = true
   }
@@ -73,6 +76,8 @@ export function stepPlayer(
 
   updateGround(state, config, world, minWalkableY, wasGrounded, events)
   if (wasGrounded || !state.grounded) events.landingSpeed = 0
+  if (state.grounded) state.lateJump = Math.round(config.lateJumpSeconds / dt)
+  else if (state.lateJump > 0) state.lateJump--
   return events
 }
 

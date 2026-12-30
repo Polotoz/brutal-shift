@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { changing, type ChangingValues } from './changingValues.ts'
 
 const STRANDS = [
   { width: 0.012, wander: 0.05, color: new THREE.Color(1.1, 1.3, 2.4) },
@@ -13,14 +14,14 @@ const RESHAPE_SECONDS = 1 / 45
 /** Lightning between two points, reshaped continuously. */
 export class ArcBeam {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
-  private readonly positions: THREE.BufferAttribute
+  private readonly positions: ChangingValues
   /** Sideways offsets of every joint, in -1..1, two per joint. */
   private readonly offsets = new Float32Array(STRANDS.length * (SEGMENTS + 1) * 2)
   private age = RESHAPE_SECONDS
 
   constructor() {
     const joints = STRANDS.length * (SEGMENTS + 1)
-    this.positions = new THREE.BufferAttribute(new Float32Array(joints * 6), 3)
+    this.positions = changing(joints * 2, 3)
     const colors = new Float32Array(joints * 6)
     const indices: number[] = []
     STRANDS.forEach(({ color }, s) => {
@@ -32,7 +33,7 @@ export class ArcBeam {
       }
     })
     const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', this.positions)
+    geometry.setAttribute('position', this.positions.values)
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     geometry.setIndex(indices)
     this.mesh = new THREE.Mesh(
@@ -82,10 +83,15 @@ export class ArcBeam {
           .cross(direction)
           .normalize()
           .multiplyScalar(width / 2)
-        this.positions.setXYZ(joint * 2, point.x + across.x, point.y + across.y, point.z + across.z)
-        this.positions.setXYZ(joint * 2 + 1, point.x - across.x, point.y - across.y, point.z - across.z)
+        this.positions.values.setXYZ(joint * 2, point.x + across.x, point.y + across.y, point.z + across.z)
+        this.positions.values.setXYZ(
+          joint * 2 + 1,
+          point.x - across.x,
+          point.y - across.y,
+          point.z - across.z,
+        )
       }
     })
-    this.positions.needsUpdate = true
+    this.mesh.geometry.setAttribute('position', this.positions.next())
   }
 }

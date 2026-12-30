@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from hall import AMBER, COLD, EAST, NORTH, RED, SOUTH, WARM, WEST, Hall, bulkhead, low_fixture, stain, trough, turbine
+from hall import AMBER, COLD, EAST, NORTH, RED, SOUTH, WARM, WEST, Hall, bulkhead, low_fixture, stain, trough, turbine, unit
 
 PILLAR = 12.4
 ALCOVES = [
@@ -17,6 +17,16 @@ ALCOVES = [
     (EAST, 16, 4.1, 3.4, 0.35, 2.15, 'furnace'),
     (WEST, -16, -4.4, 3.2, 0.35, 2.15, 'pipes'),
     (WEST, -16, 3.4, 4.6, 0.35, 2.15, 'pipes'),
+    # Around the pit.
+    (WEST, -14, -11.4, 3, -4.65, -2.5, 'pipes'),
+    (WEST, -14, 11, 3.2, -4.65, -2.5, 'coils'),
+    (EAST, 14, -11.6, 3, -4.65, -2.5, 'transformer'),
+    (EAST, 14, -1.8, 3.2, -4.65, -2.5, 'furnace'),
+    (EAST, 14, 11.4, 3.2, -4.65, -2.5, 'pipes'),
+    (SOUTH, 14, -9.8, 4.4, -4.65, -2.5, 'transformer'),
+    (SOUTH, 14, 0, 2.8, -4.65, -2.5, 'pipes'),
+    (NORTH, -14, -8, 5, -4.65, -2.5, 'coils'),
+    (NORTH, -14, 8, 5, -4.65, -2.5, 'pipes'),
 ]
 
 
@@ -49,11 +59,17 @@ def model(k, brush):
     if brush['type'] == 'box':
         # See cover().
         z = (brush['min'][2] + brush['max'][2]) / 2
+        if brush['max'][1] in (-3.4, -3.2) and brush['min'][1] == -5:
+            machine(k, *zip(brush['min'], brush['max']))
+            return True
         return brush['material'] == 'concreteDark' and brush['max'][1] == 1.1 and abs(z) < 2
     if brush['type'] != 'cylinder':
         return False
     (x, _, z), radius = brush['from'], brush['radius']
     from_axis = math.hypot(x, z)
+    if x == 12 and radius == 0.6:
+        motor(k, x, z)
+        return True
     if abs(x) == 10.5 and abs(z) == 10.5:
         if radius == 0.75:
             low_pillar(k, x, z)
@@ -283,6 +299,30 @@ def pillar(k, x, z):
             k.box('lampAmber', (flat + 0.16, flat + 0.175), (3.2, 3.25), (-0.2, -0.13), 0, '-x')
 
 
+def machine(k, x, y, z):
+    """The pumps, and the switchboard next to them."""
+    is_pump = x[0] > 0
+    unit(k, x, y, z, 'paintRed' if is_pump else 'paintOchre', (WEST, NORTH, SOUTH) if is_pump else (NORTH, EAST, WEST))
+    if not is_pump:
+        for i in range(5):
+            k.tube('rubber', [(x[0] + 0.5 + i * 0.5, y[1], 13.2), (x[0] + 0.5 + i * 0.5, -1, 13.2)], 0.05, 8)
+
+
+def motor(k, x, z):
+    with k.at(x, -3.4, z):
+        k.lathe('oxidizedSteel', [(0.62, 0), (0.62, 0.08), (0.5, 0.1), (0.5, 0.56), (0.56, 0.58), (0.56, 0.64), (0.4, 0.7), (0, 0.7)], 28)
+        k.bolts(0.56, 0.08, 10, 0.03)
+        for i in range(20):
+            with k.at(yaw=i * 18):
+                k.box('oxidizedSteel', (0.49, 0.58), (0.12, 0.54), (-0.012, 0.012), 0, '-x')
+        k.lathe('hazard', [(0.563, 0.585), (0.563, 0.635)], 28)
+        k.torus('paintRed', 0.24, 0.025, 0.82, 24, 6)
+        k.cylinder('brushedSteel', 0.05, (0.68, 0.84), 12)
+        for turn in (0, 60, 120):
+            with k.at(yaw=turn):
+                k.tube('paintRed', [(-0.23, 0.82, 0), (0.23, 0.82, 0)], 0.014, 6)
+
+
 def low_pillar(k, x, z):
     with k.at(x, 0, z):
         k.prism('concreteWall', octagon(0.75, 0), (-5, -1), 0.03, '-y+y')
@@ -481,6 +521,8 @@ def lamps(k, lights):
     for x, z, length, yaw, lamp, color in (
         (0, -11, 3.9, 90, 'lampWarm', WARM), (0, 11, 3.9, 90, 'lampCold', COLD),
         (-11, 0, 3, 0, 'lampCold', COLD), (11.5, -7, 3, 0, 'lampWarm', WARM),
+        (-8.6, -11, 2, 90, 'lampWarm', WARM), (8.6, 11, 2, 90, 'lampWarm', WARM), (-11, 9, 2, 0, 'lampCold', COLD),
+        (11.5, 3, 2.4, 0, 'lampAmber', AMBER),
     ):
         low_fixture(k, x, -1.3, z, length, yaw, lamp)
         reach = (length / 2 * math.sin(math.radians(yaw)), length / 2 * math.cos(math.radians(yaw)))

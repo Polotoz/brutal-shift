@@ -200,6 +200,32 @@ const RECIPES = {
   // A siren of the arena, going up for good news and down for the others.
   flagGood: { seconds: 0.9, sample: () => (t) => notes(t, [294, 392, 587], 0.12, 0.55) * 0.35 },
   flagBad: { seconds: 0.9, sample: () => (t) => notes(t, [330, 233, 165], 0.14, 0.55) * 0.4 },
+  // The announcer has no voice: relays, a factory horn and struck pipes.
+  tick: { seconds: 0.12, sample: () => (t) => metal(t, 760, 0.09) * 0.5 + noise() * decay(t, 0.006) * 0.2 },
+  horn: {
+    seconds: 1.1,
+    sample: (rate) => {
+      const body = lowPass(rate)
+      return (t) => {
+        const saw = (frequency: number) => ((t * frequency) % 1) * 2 - 1
+        const level = Math.min(1, t * 30) * Math.min(1, (1.1 - t) * 4)
+        return drive(body(saw(147) + saw(148.3) + saw(220.5), 1100) * 0.9) * level * 0.5
+      }
+    },
+  },
+  multiple: {
+    seconds: 0.7,
+    sample: () => (t) =>
+      drive(metal(t, 330, 0.5) * 0.6 + (t > 0.09 ? metal(t - 0.09, 495, 0.55) * 0.7 : 0)) * 0.55,
+  },
+  victory: {
+    seconds: 1.8,
+    sample: () => (t) => notes(t, [220, 294, 330, 440, 587], 0.15, 1.1) * 0.3 + metal(t, 147, 1.2) * 0.2,
+  },
+  defeat: {
+    seconds: 1.8,
+    sample: () => (t) => notes(t, [330, 294, 220, 147], 0.22, 1.1) * 0.32 + metal(t, 98, 1.2) * 0.25,
+  },
   returned: { seconds: 0.35, sample: () => (t) => Math.sin(sweep(t, 240, 660, 0.09)) * decay(t, 0.33) * 0.4 },
   hurt: {
     seconds: 0.26,

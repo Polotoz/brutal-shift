@@ -212,11 +212,12 @@ test('an account is optional, keeps a name, and can be deleted', async ({ page }
   await page.evaluate(() => document.exitPointerLock())
   await page.getByRole('button', { name: 'LEAVE ROOM' }).click()
 
+  // The map of the menu may be loading again: without a GPU, that freezes the page longer than a request may last.
+  await expect(page.getByRole('button', { name: /^PLAY/ })).toBeEnabled({ timeout: 90_000 })
   await page.getByRole('button', { name: /RANKINGS/ }).click()
   await panel.getByRole('button', { name: 'DELETE ACCOUNT' }).click()
   await panel.getByLabel(/PASSWORD/).fill('only for this test')
   await panel.getByRole('button', { name: 'DELETE', exact: true }).click()
-  // The map of the menu may be loading again after the one of the room.
   await expect(panel.getByRole('button', { name: 'SIGN IN' })).toBeVisible({ timeout: 45_000 })
 })
 

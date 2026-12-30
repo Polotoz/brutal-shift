@@ -11,6 +11,7 @@ import {
   type Status,
 } from '@brutal-shift/shared'
 import { Client, type Room } from '@colyseus/sdk'
+import type { Settings } from '../settings/settings.ts'
 
 export type ArenaRoom = Room<unknown, RoomSnapshot>
 
@@ -42,11 +43,11 @@ const FIRST_STATE_MILLISECONDS = 5000
 
 /** Resolves once the arena is known. `token` is that of an account, if any. */
 export async function connect(
-  nickname: string,
+  { nickname, operator }: Pick<Settings, 'nickname' | 'operator'>,
   token: string | null,
   to: Destination,
 ): Promise<ArenaConnection> {
-  const options = { nickname: cleanNickname(nickname), ...(token && { token }) }
+  const options = { nickname: cleanNickname(nickname), operator, ...(token && { token }) }
   const room = await enter((client) => {
     if ('mode' in to) return client.joinOrCreate(ROOM_NAME, { ...options, mode: to.mode })
     if ('rules' in to) return client.create(ROOM_NAME, { ...options, rules: to.rules, isPrivate: true })

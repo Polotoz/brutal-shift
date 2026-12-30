@@ -13,6 +13,7 @@ import * as THREE from 'three'
 import { createDecalAtlas, type DecalAtlas } from './decalAtlas.ts'
 import { FloorLight } from './floorLight.ts'
 import { MaterialLibrary, tileSize } from './materials.ts'
+import type { RoomTextures } from './roomMaterials.ts'
 import { Rooms } from './rooms.ts'
 
 export interface Arena {
@@ -21,14 +22,23 @@ export interface Arena {
   /** The parts of the map that were modelled. */
   rooms: Rooms
   floorLight: FloorLight
+  /** The painted texts, shared by the walls and the rooms. */
+  lettering: THREE.Texture
 }
 
 /** Builds the static world: one merged mesh per material. */
-export async function createArena(map: MapDefinition, gl: THREE.WebGLRenderer): Promise<Arena> {
+export async function createArena(
+  map: MapDefinition,
+  textures: RoomTextures,
+  gl: THREE.WebGLRenderer,
+): Promise<Arena> {
   const anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy())
   const layout = buildMapSurfaces(map)
   const atlas = createDecalAtlas(map.decals, anisotropy)
-  const [lightMap, rooms] = await Promise.all([loadLightmap(map, layout), Rooms.load(map, atlas, gl)])
+  const [lightMap, rooms] = await Promise.all([
+    loadLightmap(map, layout),
+    Rooms.load(map, atlas, textures, gl),
+  ])
   const materials = new MaterialLibrary(lightMap, anisotropy)
   const group = new THREE.Group()
 
@@ -45,7 +55,7 @@ export async function createArena(map: MapDefinition, gl: THREE.WebGLRenderer): 
   }
   group.add(rooms.group)
   const floorLight = new FloorLight(layout, lightMap.image as HTMLImageElement)
-  return { group, materials, rooms, floorLight }
+  return { group, materials, rooms, floorLight, lettering: atlas.texture }
 }
 
 async function loadLightmap(map: MapDefinition, layout: MapSurfaces): Promise<THREE.Texture> {

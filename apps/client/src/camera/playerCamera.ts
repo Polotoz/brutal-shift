@@ -9,7 +9,8 @@ export interface CameraEffects {
 }
 
 const STEP_SMOOTHING = 16
-const LANDING_RECOVERY = 11
+/** Of the spring that absorbs landings: the lowest point comes after a twentieth of a second. */
+const LANDING_SPRING = 19
 const MAX_LANDING_DIP = 0.16
 /** Height of the eyes of a dead player, meters. */
 const FALLEN_HEIGHT = 0.35
@@ -22,6 +23,7 @@ export class PlayerCamera {
   effects: CameraEffects = { viewBob: false, landingDip: true, strafeRoll: false, deathFall: true }
   private stepDebt = 0
   private dip = 0
+  private dipSpeed = 0
   private bobPhase = 0
   private bobWeight = 0
   private roll = 0
@@ -34,13 +36,15 @@ export class PlayerCamera {
   }
 
   land(speed: number): void {
-    if (this.effects.landingDip && speed > 4)
-      this.dip = Math.min(MAX_LANDING_DIP, this.dip + (speed - 4) * 0.012)
+    if (!this.effects.landingDip || speed <= 4) return
+    const depth = Math.min(MAX_LANDING_DIP, (speed - 4) * 0.012)
+    this.dipSpeed = Math.max(this.dipSpeed, depth * LANDING_SPRING * Math.E)
   }
 
   reset(): void {
     this.stepDebt = 0
     this.dip = 0
+    this.dipSpeed = 0
     this.roll = 0
     this.fallen = 0
   }
@@ -57,7 +61,11 @@ export class PlayerCamera {
     dt: number,
   ): void {
     this.stepDebt *= Math.exp(-STEP_SMOOTHING * dt)
-    this.dip *= Math.exp(-LANDING_RECOVERY * dt)
+    // Critically damped, and exact at any frame rate.
+    const momentum = this.dipSpeed + LANDING_SPRING * this.dip
+    const fade = Math.exp(-LANDING_SPRING * dt)
+    this.dip = (this.dip + momentum * dt) * fade
+    this.dipSpeed = (this.dipSpeed - LANDING_SPRING * momentum * dt) * fade
 
     const speed = horizontalLength(velocity)
     const bobbing = this.effects.viewBob && grounded ? Math.min(1, speed / 8.5) : 0

@@ -50,14 +50,15 @@ export class DebugOverlay {
     this.render += timings.render
     if (this.elapsed < REFRESH_SECONDS) return
     if (!this.panel.hidden) {
-      const { drawCalls, triangles, geometries, textures, textureMegabytes, resolution } = renderer.statistics
+      const { drawCalls, triangles, geometries, textures, textureMegabytes, resolution, arenaScale } =
+        renderer.statistics
       const average = (total: number) => (total / this.frames).toFixed(2)
       const lines = [
         `FPS         ${Math.round(this.frames / this.elapsed)}`,
         `FRAME       ${((this.elapsed / this.frames) * 1000).toFixed(2)} ms  (max ${(this.worst * 1000).toFixed(1)})`,
         `SIMULATION  ${average(this.simulation)} ms  (collision included)`,
         `RENDER CPU  ${average(this.render)} ms`,
-        `RESOLUTION  ${resolution}`,
+        `RESOLUTION  ${resolution}  ARENA ×${arenaScale}`,
         `DRAW CALLS  ${drawCalls}`,
         `TRIANGLES   ${triangles}`,
         `GEOMETRIES  ${geometries}`,

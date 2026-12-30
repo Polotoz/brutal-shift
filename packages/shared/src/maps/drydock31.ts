@@ -182,6 +182,23 @@ export const DRYDOCK_31: MapDefinition = {
     { name: 'SOUTH QUAY', volume: { min: [-31, -8, 0], max: [31, 18, 26] } },
   ],
   reflections: [-13, 4, 9],
+  rooms: [
+    {
+      id: 'drydock-31-hall',
+      volumes: [{ min: [-31, -7, -27], max: [31, 18.5, 27] }],
+      reflections: [-13, 4, 9],
+    },
+    {
+      id: 'drydock-31-west',
+      volumes: [{ min: [-47, -7, -27], max: [-31, 12.5, 27] }],
+      reflections: [-36, 4, 15],
+    },
+    {
+      id: 'drydock-31-east',
+      volumes: [{ min: [31, -7, -27], max: [47, 12.5, 27] }],
+      reflections: [36, 4, -15],
+    },
+  ],
   menuCamera: [
     { position: [-24, 5, 11], target: [-6, 1, -2] },
     { position: [-10, 8.6, 12.5], target: [2, 0.5, -1] },

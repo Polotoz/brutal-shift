@@ -182,6 +182,13 @@ export const CRUSHER_63: MapDefinition = {
     { name: 'ORE HALL', volume: { min: [-46, -1, -28], max: [46, 18, 28] } },
   ],
   reflections: [-16, 4, -12],
+  rooms: [
+    {
+      id: 'crusher-63',
+      volumes: [{ min: [-47, -6, -29], max: [47, 18.5, 29] }],
+      reflections: [-16, 4, -12],
+    },
+  ],
   menuCamera: [
     { position: [-28, 9.5, -10], target: [0, 3, 0] },
     { position: [-14, 12, -16], target: [2, 3, 0] },

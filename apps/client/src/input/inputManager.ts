@@ -6,6 +6,8 @@ const RADIANS_PER_COUNT = (0.022 * Math.PI) / 180
 /** Wheel travel that changes weapon, in pixels: less than one notch of a mouse wheel. */
 const WHEEL_STEP = 50
 const WHEEL_LINE = 33
+/** A jump asked for slightly before landing still counts, milliseconds. */
+const JUMP_MEMORY = 120
 export const SKIP_SECONDS = 10
 const MAX_PITCH = (89 * Math.PI) / 180
 
@@ -27,6 +29,7 @@ export class InputManager {
   private readonly held = new Set<string>()
   /** Pressed since the last simulated tick, so that a click shorter than a frame still counts. */
   private readonly tapped = new Set<string>()
+  private jumpAskedAt = -Infinity
   private wheel = 0
   private readonly canvas: HTMLCanvasElement
   private enabled = false
@@ -88,6 +91,7 @@ export class InputManager {
     this.enabled = enabled
     if (enabled) return
     this.held.clear()
+    this.jumped()
     this.consume()
   }
 
@@ -97,13 +101,18 @@ export class InputManager {
     this.weaponRequest = null
   }
 
+  /** Must be called when the player has jumped: one press makes one jump. */
+  jumped(): void {
+    this.jumpAskedAt = -Infinity
+  }
+
   sample(): PlayerCommand {
     const axis = (positive: Action, negative: Action) =>
       Number(this.isHeld(positive)) - Number(this.isHeld(negative))
     return {
       forward: axis('forward', 'backward'),
       right: axis('right', 'left'),
-      jump: this.isHeld('jump'),
+      jump: this.isHeld('jump') || performance.now() - this.jumpAskedAt < JUMP_MEMORY,
       yaw: this.yaw,
       pitch: this.pitch,
       fire: this.isHeld('fire'),
@@ -119,6 +128,7 @@ export class InputManager {
   private press(code: string): void {
     this.held.add(code)
     this.tapped.add(code)
+    if (code === this.bindings.jump) this.jumpAskedAt = performance.now()
     if (code === this.bindings.respawn) this.onRespawn()
     // shortcut: fixed keys, make them bindings if someone moves with the arrows and watches replays.
     if (code === 'ArrowLeft' || code === 'ArrowRight')

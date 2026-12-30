@@ -1,5 +1,6 @@
 import { WEAPON_IDS, WEAPONS, type WeaponId } from '@brutal-shift/shared'
 import * as THREE from 'three'
+import { EmptyShells } from './emptyShells.ts'
 import { createFlashTexture } from './textures.ts'
 import type { Arsenal, WeaponModel } from './weaponModels.ts'
 
@@ -43,10 +44,16 @@ const REST = new THREE.Vector3(0.2, -0.215, -0.62)
 const WHITE = new THREE.Color(1, 1, 1)
 const FLASH_SECONDS = 0.045
 const MAX_SWAY = 0.05
-/** Pumped by the left hand: seconds after the shot, and meters. */
-const PUMP = { from: 0.28, to: 0.72, travel: 0.075 }
+/** Pumped by the left hand: seconds after the shot, and meters. The shells fly out at `open`, from `port`. */
+const PUMP = { from: 0.28, open: 0.44, to: 0.72, travel: 0.075, port: new THREE.Vector3(0.07, 0.01, -0.06) }
+/** A new charge falls into the tube: seconds after the shot, and radians. */
+const LOADING = { from: 0.3, to: 0.66, tilt: 0.075 }
 /** Light of the floor, in the units of the lightmap, that gives the weapon its usual brightness. */
 const USUAL_LIGHT = 0.7
+
+/** There and back between two moments, 0 to 1. */
+const swing = (seconds: number, { from, to }: { from: number; to: number }): number =>
+  Math.sin(THREE.MathUtils.clamp((seconds - from) / (to - from), 0, 1) * Math.PI)
 
 /** First-person weapon, drawn over the world with its own camera. Purely cosmetic. */
 export class ViewModel {
@@ -65,6 +72,9 @@ export class ViewModel {
   /** 0 when ready, 1 when completely out of view. */
   private lowered = 1
   private kick = 0
+  /** No two shots push the weapon the same way, -1 to 1. */
+  private kickSide = 0
+  private readonly shells = new EmptyShells()
   private sinceShot = Infinity
   private flashLeft = 0
   private swayX = 0
@@ -73,6 +83,9 @@ export class ViewModel {
   private lastPitch = 0
   private bobPhase = 0
   private bobWeight = 0
+  /** Lags behind jumps and falls, meters and m/s. */
+  private lag = 0
+  private lagSpeed = 0
 
   constructor() {
     this.flash = new THREE.Mesh(
@@ -87,7 +100,7 @@ export class ViewModel {
     this.flash.visible = false
     this.holder.add(this.flash, this.flashLight)
     this.key.position.set(-0.6, 1, 0.5)
-    this.scene.add(this.holder, this.sky, this.key)
+    this.scene.add(this.holder, this.shells.group, this.sky, this.key)
   }
 
   /** Once the models are there. Nothing is shown before. */
@@ -121,6 +134,8 @@ export class ViewModel {
     this.shown = 'riveter'
     this.lowered = 1
     this.kick = 0
+    this.lag = 0
+    this.lagSpeed = 0
     this.sinceShot = Infinity
     this.flashLeft = 0
   }
@@ -128,6 +143,7 @@ export class ViewModel {
   fire(weapon: WeaponId): void {
     if (!this.models) return
     this.kick = 1
+    this.kickSide = Math.random() * 2 - 1
     this.sinceShot = 0
     this.flashLeft = FLASH_SECONDS
     const color = FLASH_COLORS[weapon]
@@ -146,6 +162,7 @@ export class ViewModel {
     { yaw, pitch }: { yaw: number; pitch: number },
     speed: number,
     grounded: boolean,
+    rise = 0,
   ): void {
     if (!this.models) return
     // The old weapon drops during the first third of the switch, the new one rises during the rest.
@@ -180,23 +197,39 @@ export class ViewModel {
     const bobX = Math.sin(this.bobPhase) * 0.007 * this.bobWeight
     const bobY = -Math.abs(Math.cos(this.bobPhase)) * 0.008 * this.bobWeight
 
+    // A soft spring, stopped a little late: it swings once after landing.
+    const pull = THREE.MathUtils.clamp(-rise * 0.0035, -0.03, 0.035) * sway
+    const moment = Math.min(dt, 0.03)
+    this.lagSpeed += ((pull - this.lag) * 260 - this.lagSpeed * 19) * moment
+    this.lag += this.lagSpeed * moment
+
+    const loading = this.shown === 'demolisher' ? swing(this.sinceShot, LOADING) : 0
     const drop = this.lowered * this.lowered
     this.holder.position.set(
       REST.x + bobX + this.swayX * 0.35,
-      REST.y + bobY - this.swayY * 0.35 - drop * 0.32,
+      REST.y + bobY - this.swayY * 0.35 - drop * 0.32 + this.lag,
       REST.z + this.kick * back,
     )
-    this.holder.rotation.set(this.kick * lift - drop * 0.9, 0.035 + this.swayX, -this.swayX * 0.6, 'YXZ')
+    this.holder.rotation.set(
+      this.kick * lift - drop * 0.9 - this.lag * 1.2 + loading * LOADING.tilt,
+      0.035 + this.swayX + this.kick * lift * this.kickSide * 0.22,
+      -this.swayX * 0.6 + this.kick * lift * this.kickSide * 0.7 - loading * LOADING.tilt * 0.8,
+      'YXZ',
+    )
     const { slide, support } = this.models[this.shown]
+    const before = this.sinceShot
     this.sinceShot += dt
     slide.position.z = this.kick * Math.min(0.07, back * 1.4)
     this.leftHand!.position.copy(support)
     if (this.shown === 'breacher') {
-      const { from, to, travel } = PUMP
-      const progress = THREE.MathUtils.clamp((this.sinceShot - from) / (to - from), 0, 1)
-      slide.position.z = Math.sin(progress * Math.PI) * travel
+      slide.position.z = swing(this.sinceShot, PUMP) * PUMP.travel
       this.leftHand!.position.z += slide.position.z
+      if (before < PUMP.open && this.sinceShot >= PUMP.open && !isAway) {
+        this.holder.updateMatrix()
+        this.shells.throwFrom(PUMP.port.clone().applyMatrix4(this.holder.matrix))
+      }
     }
+    this.shells.update(dt)
   }
 
   setAspect(aspect: number): void {

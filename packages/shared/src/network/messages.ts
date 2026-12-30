@@ -63,6 +63,8 @@ export interface Status {
 const STATUS_BYTES = 4 + 4 + 4 + 9 * 4 + 1 + 2 + 1 + 1 + 1 + 1 + 4 + WEAPON_IDS.length
 const GROUNDED = 1
 const JUMP_HELD = 2
+/** The other bits: up to 63 ticks. */
+const LATE_JUMP_SHIFT = 2
 
 export function encodeStatus({ acknowledged, spawns, spawnYaw, player, fighter }: Status): Uint8Array {
   const view = new DataView(new ArrayBuffer(STATUS_BYTES))
@@ -71,7 +73,8 @@ export function encodeStatus({ acknowledged, spawns, spawnYaw, player, fighter }
   const { position, velocity, groundNormal } = player
   const numbers = [spawnYaw, ...[position, velocity, groundNormal].flatMap(({ x, y, z }) => [x, y, z])]
   numbers.forEach((value, i) => view.setFloat32(8 + i * 4, value))
-  view.setUint8(48, (player.grounded ? GROUNDED : 0) | (player.jumpHeld ? JUMP_HELD : 0))
+  const flags = (player.grounded ? GROUNDED : 0) | (player.jumpHeld ? JUMP_HELD : 0)
+  view.setUint8(48, flags | (player.lateJump << LATE_JUMP_SHIFT))
   view.setInt16(49, fighter.health)
   view.setUint8(51, fighter.armor)
   view.setUint8(52, WEAPON_IDS.indexOf(fighter.weapon))
@@ -111,6 +114,7 @@ export function decodeStatus(bytes: Uint8Array): Status {
       groundNormal: vector(7),
       grounded: (flags & GROUNDED) > 0,
       jumpHeld: (flags & JUMP_HELD) > 0,
+      lateJump: flags >> LATE_JUMP_SHIFT,
     },
     fighter,
   }

@@ -19,6 +19,8 @@ export interface PlayerState {
   groundNormal: Vec3
   /** True until the jump key is released, for manual jumping. */
   jumpHeld: boolean
+  /** Ticks left to jump although the ground is no longer there, after walking off a ledge. */
+  lateJump: number
 }
 
 export interface MoveEvents {
@@ -35,4 +37,5 @@ export const createPlayerState = (position: Vec3 = vec3()): PlayerState => ({
   grounded: false,
   groundNormal: vec3(0, 1, 0),
   jumpHeld: false,
+  lateJump: 0,
 })

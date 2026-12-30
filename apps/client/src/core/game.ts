@@ -8,6 +8,7 @@ import {
   MODES,
   movementOf,
   neighborWeapon,
+  operatorOfSeat,
   targetPosition,
   vec3,
   viewDirection,
@@ -30,6 +31,7 @@ import { AudioEngine } from '../audio/audioEngine.ts'
 import { CombatSounds } from '../audio/combatSounds.ts'
 import { MenuCamera } from '../camera/menuCamera.ts'
 import { PlayerCamera } from '../camera/playerCamera.ts'
+import { Announcer, type Announcement } from './announcer.ts'
 import type { CommandHost } from '../debug/commands.ts'
 import { DebugOverlay } from '../debug/debugOverlay.ts'
 import type { Viewpoint } from '../debug/viewpoints.ts'
@@ -77,6 +79,7 @@ export class Game {
   private readonly audio = new AudioEngine()
   private readonly ambience = new Ambience(this.audio)
   private readonly sounds = new CombatSounds(this.audio)
+  private readonly announcer = new Announcer()
   /** Called when the server or the network ends the current room. */
   onRoomClosed: () => void = () => undefined
   /** Called at the end of every match. */
@@ -212,6 +215,7 @@ export class Game {
           id: `${seat}`,
           name: 'RIVAL',
           seat,
+          operator: operatorOfSeat(seat),
           team: null,
           connected: true,
           weapon: WEAPON_IDS[seat]!,
@@ -263,7 +267,7 @@ export class Game {
 
   /** Returns the code of the room, or throws a ConnectionError. `token` is that of an account, if any. */
   async enterRoom(to: Destination, token: string | null): Promise<string> {
-    const connection = await connect(this.settings.nickname, token, to)
+    const connection = await connect(this.settings, token, to)
     const level = await this.openRoom(connection.room)
     const room = new RoomSession(connection, level, {
       ...this.viewListener,
@@ -319,6 +323,7 @@ export class Game {
 
   private show(room: RoomSession | SpectatorSession): void {
     this.clearCombat()
+    this.announcer.reset()
     this.room = room
     this.renderer.combatProps!.follow(room.combat)
     this.world!.worldView.group.visible = false
@@ -329,7 +334,7 @@ export class Game {
     if (!this.room) return
     this.room.leave()
     this.room = undefined
-    this.renderer.remotePlayers.update(0, [])
+    this.renderer.remotePlayers.clear()
     this.renderer.flags.update(0, [], null)
     this.hud.showFlags([])
     this.hud.signalLost = false
@@ -404,6 +409,7 @@ export class Game {
 
   /** What the local player hears and sees of a movement. */
   private feel(events: TickEvents, state: PlayerState): void {
+    if (events.jumped) this.input.jumped()
     this.sounds.move(events, state)
     if (events.stepOffset !== 0) this.playerCamera.absorbStep(events.stepOffset)
     if (events.landingSpeed > 0) this.playerCamera.land(events.landingSpeed)
@@ -428,7 +434,7 @@ export class Game {
     const now = performance.now() / 1000
     camera.updateMatrixWorld()
     const held = current.deadFor === null ? fighter.weapon : null
-    viewModel.update(dt, held, this.input, horizontalLength(state.velocity), state.grounded)
+    viewModel.update(dt, held, this.input, horizontalLength(state.velocity), state.grounded, state.velocity.y)
     this.renderer.lightWeapon(dt)
     const muzzle = viewModel.muzzleIn(camera)
     // Before the players themselves: whoever just died is still on the screen.
@@ -455,6 +461,7 @@ export class Game {
           ? muzzle
           : (remotePlayers.muzzleOf(event.shooter) ?? new Vector3().copy(event.origin))
         combatEffects.handleRemote(event, from)
+        remotePlayers.shoot(event.weapon, event.origin, event.impacts)
         this.sounds.remoteShot(event, from)
         return
       }
@@ -482,7 +489,14 @@ export class Game {
           const isForFlags = !(current instanceof TrainingSession) && current.mode.flags
           this.hud.notify(`TIED / NEXT ${isForFlags ? 'CAPTURE' : 'FRAG'} WINS`)
         }
+        if (!(current instanceof TrainingSession)) this.announce(this.announcer.phase(event.phase, current))
         return
+      case 'shot':
+        remotePlayers.shoot(event.weapon, current.state.position, event.impacts)
+        break
+      case 'explosion':
+        remotePlayers.blast(event.weapon, event.position)
+        break
       case 'fired':
         viewModel.fire(event.weapon)
         break
@@ -499,18 +513,28 @@ export class Game {
     this.combatHud.handle(event, current.state.position, this.input.yaw)
   }
 
+  private announce(announcement: Announcement | null): void {
+    if (!announcement) return
+    this.sounds.announce(announcement.sound)
+    if (announcement.text) this.hud.notify(announcement.text)
+  }
+
   private showKill(
     { killer, victim, weapon }: RoomMessages['kill'],
     room: RoomSession | SpectatorSession,
   ): void {
+    this.announce(this.announcer.kill({ killer, victim }, room))
     const isSelf = room.isSelf(victim)
     const name = room.nameOf(victim)
     if (killer === victim) this.combatHud.showAccident(weapon, name, isSelf)
     else this.combatHud.showKill(room.nameOf(killer), weapon, name, isSelf)
     if (isSelf) this.sounds.death()
-    const feet = this.renderer.remotePlayers.positionOf(victim)
+    const { remotePlayers, combatEffects } = this.renderer
+    const feet = remotePlayers.positionOf(victim)
     if (!feet) return
-    this.renderer.combatEffects.shatter(feet, vec3())
+    const from = room.isSelf(killer) ? room.state.position : remotePlayers.positionOf(killer)
+    remotePlayers.fall(victim, killer === victim ? null : from, room.level.world)
+    combatEffects.shatter(feet, vec3())
     this.sounds.destroyed(feet)
   }
 
@@ -526,6 +550,7 @@ export class Game {
         ...describeMatch(current),
       })
       this.hud.showFlags(describeFlags(current))
+      this.announce(this.announcer.update(dt, current))
       this.scoreboard.update(dt, isHeld || current.match.phase === 'finished', current)
       const [people, bots] = current.playerCounts
       const players = `${people} ${people === 1 ? 'PLAYER' : 'PLAYERS'}${bots ? ` + ${bots} ${bots === 1 ? 'BOT' : 'BOTS'}` : ''}`

@@ -81,23 +81,6 @@ export const post = (
 ): Part =>
   part(new THREE.CylinderGeometry(topRadius, radius, y1 - y0, segments).translate(x, (y0 + y1) / 2, z), color)
 
-/** Beveled side profile, given as [z, y] points, `width` meters thick and centered on `x`. */
-export function profile(color: string, points: readonly Range[], width: number, x = 0, bevel = 0.006): Part {
-  const shape = new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(-z, y)))
-  const depth = width - bevel * 2
-  const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelSize: bevel,
-    bevelThickness: bevel,
-    bevelSegments: 1,
-    curveSegments: 1,
-  })
-  geometry.translate(0, 0, -depth / 2)
-  // The shape was drawn in XY: turn it so that it points toward -Z.
-  geometry.rotateY(Math.PI / 2)
-  return part(geometry.translate(x, 0, 0), color)
-}
-
 /** Part of a moving thing: casts a shadow. */
 export function solid(geometry: THREE.BufferGeometry, material: THREE.Material): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, material)

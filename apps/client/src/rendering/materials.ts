@@ -103,10 +103,7 @@ export class MaterialLibrary {
 
   /** The decals and every other user of these materials must be gone. */
   dispose(): void {
-    for (const [id, material] of this.materials) {
-      if (id === 'decal' && material instanceof THREE.MeshStandardMaterial) material.map?.dispose()
-      material.dispose()
-    }
+    for (const material of this.materials.values()) material.dispose()
     this.lightMap.dispose()
   }
 

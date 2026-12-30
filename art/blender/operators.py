@@ -438,7 +438,7 @@ OPERATORS = dict(foreman=foreman, diver=diver, lampman=lampman)
 
 
 def preview(options, log):
-    """In front, then behind."""
+    """In front, then behind, and the portrait shown by the menu of the game."""
     scene = bpy.context.scene
     world = scene.world = bpy.data.worlds.new('world')
     world.use_nodes = True
@@ -460,4 +460,11 @@ def preview(options, log):
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat('-Z', 'Y').to_euler()
         scene.render.filepath = str((options.output / f'{options.name}-{name}.jpg').resolve())
         bpy.ops.render.render(write_still=True)
+    scene.render.film_transparent, scene.cycles.samples = True, 48
+    settings = scene.render.image_settings
+    settings.file_format, settings.color_mode, settings.quality = 'WEBP', 'RGBA', 85
+    scene.render.resolution_x = scene.render.resolution_y = 256
+    camera.data.angle = math.radians(27)
+    scene.render.filepath = str((options.output / f'{options.name}-portrait.webp').resolve())
+    bpy.ops.render.render(write_still=True)
     log('drawn')

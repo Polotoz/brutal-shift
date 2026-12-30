@@ -8,6 +8,8 @@ export interface MovementConfig {
   groundSpeed: number
   stopSpeed: number
   jumpVelocity: number
+  /** Seconds after walking off a ledge during which a jump still works. */
+  lateJumpSeconds: number
   /** Speed away from the ground plane above which a grounded player takes off (ramps, stair tops). */
   rampLaunchSpeed: number
   /** Unitless coefficients, multiplied by the desired speed. */
@@ -31,6 +33,7 @@ export const DEFAULT_MOVEMENT: Readonly<MovementConfig> = {
   groundSpeed: 8.5,
   stopSpeed: 2.5,
   jumpVelocity: 7.5,
+  lateJumpSeconds: 0.08,
   rampLaunchSpeed: 5,
   groundAcceleration: 14,
   airAcceleration: 1.5,
@@ -51,6 +54,7 @@ export const MOVEMENT_TUNING_RANGES = {
   airControl: [0, 200, 1],
   gravity: [2, 60, 0.5],
   jumpVelocity: [1, 20, 0.1],
+  lateJumpSeconds: [0, 0.3, 0.01],
   rampLaunchSpeed: [0, 20, 0.25],
   stepHeight: [0, 0.6, 0.01],
   maxSlopeDegrees: [10, 70, 1],

@@ -169,6 +169,7 @@ test('pausing, tuning and leaving', async ({ page }) => {
 
 test('settings and nickname survive a reload', async ({ page }) => {
   await page.getByLabel('OPERATOR NAME').fill('KRONOS')
+  await page.getByRole('button', { name: 'DIVER' }).click()
   await page.getByRole('button', { name: /SETTINGS/ }).click()
   await page.getByLabel('Vertical field of view, exact value').fill('100')
   await page.getByLabel('Vertical field of view, exact value').press('Enter')
@@ -177,6 +178,7 @@ test('settings and nickname survive a reload', async ({ page }) => {
   await page.keyboard.press('KeyE')
   await page.reload()
   await expect(page.getByLabel('OPERATOR NAME')).toHaveValue('KRONOS', { timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'DIVER' })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: /SETTINGS/ }).click()
   await expect(page.getByLabel('Vertical field of view, exact value')).toHaveValue('100')
   await page.getByRole('button', { name: 'CONTROLS', exact: true }).click()

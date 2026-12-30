@@ -4,9 +4,15 @@ import * as THREE from 'three'
  * Shadows of moving things. The light of the arena is baked, so its only real-time lamp is weak and its shadow alone
  * would not show: here it also takes away a part of the baked light.
  * shortcut: the shadow goes through floors, down to the reach of the lamp; use a contact shadow if it ever misleads.
+ * Its point lamps are also skipped beyond their reach, instead of being computed for nothing.
  */
 export const KEY_SHADOW_CHUNK = replaceOnce(
-  THREE.ShaderChunk.lights_fragment_begin,
+  replaceOnce(
+    THREE.ShaderChunk.lights_fragment_begin,
+    // The first one of the file: point lamps.
+    'RE_Direct( directLight, geometryPosition',
+    'if ( directLight.visible ) RE_Direct( directLight, geometryPosition',
+  ),
   'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap',
   'directLight.color *= keyShadow = ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap',
 )

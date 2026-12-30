@@ -111,6 +111,10 @@ onUnmounted(() => {
           unit="×"
           @update:model-value="settings.preset = 'custom'"
         />
+        <label class="field">
+          <span>Lower the resolution to keep 60 FPS</span>
+          <input v-model="settings.adaptiveResolution" type="checkbox" />
+        </label>
         <label class="field"
           ><span>Show the weapon in hand</span><input v-model="settings.showWeapon" type="checkbox"
         /></label>
@@ -277,7 +281,11 @@ onUnmounted(() => {
           label="Ambience volume"
           :range="SETTING_RANGES.ambienceVolume"
         />
-        <p class="hint">Announcer and music are not built yet.</p>
+        <SettingSlider
+          v-model="settings.announcerVolume"
+          label="Announcer volume"
+          :range="SETTING_RANGES.announcerVolume"
+        />
       </div>
     </section>
   </div>

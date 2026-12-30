@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createBeacon, createDust, createScreen, createShaft, type Decoration } from './atmosphere.ts'
 import { createGlowMaterial } from './materials.ts'
+import { replaceEach } from './shadowedLight.ts'
 import { createPuffTexture } from './textures.ts'
 
 type Update = (seconds: number, steadyLights: boolean) => void
@@ -143,45 +144,52 @@ export class ArenaEffects {
     this.updates.push((t, steady) => (material.uniforms.time!.value = steady ? t * 0.3 : t))
   }
 
+  /** Moves by itself on the graphics card: positions sent on every frame would cost more than the clouds. */
   private addSteam(emitters: Extract<EffectProp, { type: 'steam' }>[]): void {
-    const count = emitters.length * PUFFS_PER_EMITTER
-    const positions = new THREE.BufferAttribute(new Float32Array(count * 3), 3)
-    const colors = new THREE.BufferAttribute(new Float32Array(count * 4), 4)
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', positions)
-    geometry.setAttribute('color', colors)
-    const points = new THREE.Points(
-      geometry,
-      new THREE.PointsMaterial({
-        map: createPuffTexture(),
-        size: 2.6,
-        transparent: true,
-        depthWrite: false,
-        vertexColors: true,
-      }),
+    const puffs = emitters.flatMap((emitter, e) =>
+      Array.from({ length: PUFFS_PER_EMITTER }, (_, i) => ({ ...emitter, turn: i * 2.4, e, i })),
     )
+    const geometry = new THREE.BufferGeometry()
+    const places = puffs.flatMap(({ position }) => position)
+    const paths = puffs.flatMap(({ height, radius, turn, e, i }) => [
+      height,
+      radius,
+      turn,
+      i / PUFFS_PER_EMITTER + e * 0.13,
+    ])
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(places, 3))
+    geometry.setAttribute('path', new THREE.Float32BufferAttribute(paths, 4))
+    const material = new THREE.PointsMaterial({
+      map: createPuffTexture(),
+      color: new THREE.Color(0.42, 0.44, 0.46),
+      size: 2.6,
+      transparent: true,
+      depthWrite: false,
+    })
+    const time = { value: 0 }
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.time = time
+      shader.vertexShader = replaceEach(shader.vertexShader, {
+        '#include <common>':
+          '#include <common>\nattribute vec4 path;\nuniform float time;\nvarying float vDensity;',
+        '#include <begin_vertex>': `
+          float life = fract(time * 0.11 + path.w);
+          float angle = path.z + life * 1.5;
+          float spread = path.y * (0.25 + life * 0.75);
+          vec3 transformed = position + vec3(cos(angle) * spread, life * path.x, sin(angle) * spread);
+          vDensity = sin(life * PI) * 0.12;
+        `,
+      })
+      shader.fragmentShader = replaceEach(shader.fragmentShader, {
+        '#include <common>': '#include <common>\nvarying float vDensity;',
+        '#include <color_fragment>': 'diffuseColor.a *= vDensity;',
+      })
+    }
+    const points = new THREE.Points(geometry, material)
     points.frustumCulled = false
     points.renderOrder = 3
     this.air.add(points)
-    this.updates.push((t) => {
-      emitters.forEach(({ position, height, radius }, e) => {
-        for (let i = 0; i < PUFFS_PER_EMITTER; i++) {
-          const index = e * PUFFS_PER_EMITTER + i
-          const life = (t * 0.11 + i / PUFFS_PER_EMITTER + e * 0.13) % 1
-          const angle = i * 2.4 + life * 1.5
-          const spread = radius * (0.25 + life * 0.75)
-          positions.setXYZ(
-            index,
-            position[0] + Math.cos(angle) * spread,
-            position[1] + life * height,
-            position[2] + Math.sin(angle) * spread,
-          )
-          colors.setXYZW(index, 0.42, 0.44, 0.46, Math.sin(life * Math.PI) * 0.12)
-        }
-      })
-      positions.needsUpdate = true
-      colors.needsUpdate = true
-    })
+    this.updates.push((t) => (time.value = t))
   }
 
   private addJumpPad({ position, radius, target }: JumpPad): void {

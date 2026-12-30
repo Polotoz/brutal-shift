@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { MAP_IDS, MAPS, MODE_IDS, MODES, parseRoomCode } from '@brutal-shift/shared'
+import { MAP_IDS, MAPS, MODE_IDS, MODES, parseRoomCode, type OperatorId } from '@brutal-shift/shared'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { account, checkAccount } from '../account/account.ts'
 import { invitedTo, LAN_ADDRESS, SERVER_URL } from '../networking/server.ts'
-import { settings } from '../settings/settings.ts'
+import { CHOICES, settings } from '../settings/settings.ts'
 import { enterRoom, play, ui, watchRoom } from './store.ts'
 
 const POLL_MILLISECONDS = 15_000
 
 const version = __BUILD_VERSION__
+const portraitOf = (id: OperatorId) => `${import.meta.env.BASE_URL}assets/weapons/${id}-portrait.webp`
 const server = ref<'checking' | 'online' | 'offline'>('checking')
 /** Some servers keep none. */
 const hasAccounts = ref(false)
@@ -127,20 +128,35 @@ onUnmounted(() => {
       {{ ui.connecting ? 'Connecting…' : ui.mapLoading ? 'Loading the map…' : ui.roomProblem }}
     </p>
 
-    <p v-if="account.token" class="nickname">
-      <span>SIGNED IN AS</span>
-      <strong>{{ account.name }}</strong>
-    </p>
-    <label v-else class="nickname">
-      <span>OPERATOR NAME</span>
-      <input
-        v-model.trim="settings.nickname"
-        type="text"
-        maxlength="16"
-        spellcheck="false"
-        autocomplete="off"
-      />
-    </label>
+    <div class="identity">
+      <p v-if="account.token" class="nickname">
+        <span>SIGNED IN AS</span>
+        <strong>{{ account.name }}</strong>
+      </p>
+      <label v-else class="nickname">
+        <span>OPERATOR NAME</span>
+        <input
+          v-model.trim="settings.nickname"
+          type="text"
+          maxlength="16"
+          spellcheck="false"
+          autocomplete="off"
+        />
+      </label>
+      <div class="operators" role="group" aria-label="Operator">
+        <button
+          v-for="id in CHOICES.operator"
+          :key="id"
+          type="button"
+          :aria-pressed="settings.operator === id"
+          @click="settings.operator = id"
+        >
+          <span v-if="id === 'any'" class="any" aria-hidden="true">?</span>
+          <img v-else :src="portraitOf(id)" alt="" width="64" height="64" />
+          {{ id.toUpperCase() }}
+        </button>
+      </div>
+    </div>
 
     <footer class="menu-footer">
       <span>BUILD {{ version }}</span>

@@ -20,12 +20,13 @@ export async function openGame(page: Page, path = '/', nickname = 'OPERATOR'): P
       surfaceDetail: false,
       particles: 'low',
       fog: false,
+      adaptiveResolution: false,
       nickname: name,
     }
     localStorage.setItem('brutal-shift.settings', JSON.stringify(cheapest))
   }, nickname)
   await page.goto(path)
-  // 18 s alone without a GPU, but a second player loads while the first one and another test are drawn.
+  // 30 s alone without a GPU, but a second player loads while the first one and another test are drawn.
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120_000 })
   await waitForSmoothFrames(page)
   return problems
@@ -40,14 +41,14 @@ export const test = base.extend({
   },
 })
 
-/** Without a GPU the very first frames take seconds: wait until rendering has settled. */
+/** Without a GPU the very first frames take seconds, the others up to half a second with two arenas. */
 async function waitForSmoothFrames(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
     let previous = await nextFrame()
     for (let smooth = 0; smooth < 5;) {
       const now = await nextFrame()
-      smooth = now - previous < 250 ? smooth + 1 : 0
+      smooth = now - previous < 1000 ? smooth + 1 : 0
       previous = now
     }
   })
@@ -55,6 +56,6 @@ async function waitForSmoothFrames(page: Page): Promise<void> {
 
 /** Another map may have to be prepared first, which is slow without a GPU. */
 export const expectRoom = (page: Page, text: string | RegExp) =>
-  expect(page.locator('.hud-room')).toHaveText(text, { timeout: 45_000 })
+  expect(page.locator('.hud-room')).toHaveText(text, { timeout: 90_000 })
 
 export const speed = async (page: Page) => Number(await page.locator('.speed-value').textContent())

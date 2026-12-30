@@ -1,4 +1,11 @@
-import { MAP_IDS, parseMode, type MapId, type ModeId } from '@brutal-shift/shared'
+import {
+  MAP_IDS,
+  OPERATOR_IDS,
+  parseMode,
+  type MapId,
+  type ModeId,
+  type OperatorId,
+} from '@brutal-shift/shared'
 import { reactive, watch } from 'vue'
 
 /** Every action a key can be bound to, with its name in the settings. */
@@ -24,12 +31,15 @@ export type GraphicsPreset = 'low' | 'medium' | 'high' | 'custom'
 
 export interface Settings {
   nickname: string
+  /** How the others see the player. The server chooses for `any`. */
+  operator: OperatorId | 'any'
   /** Of the open matches to look for. */
   mode: ModeId
   /** Also the one behind the menu. */
   trainingMap: MapId
   preset: GraphicsPreset
   renderScale: number
+  adaptiveResolution: boolean
   antialiasing: 'off' | 'fxaa' | 'msaa'
   bloom: boolean
   ambientOcclusion: boolean
@@ -64,6 +74,7 @@ export interface Settings {
   masterVolume: number
   effectsVolume: number
   ambienceVolume: number
+  announcerVolume: number
   showDamageNumbers: boolean
   showSpeedometer: boolean
   showFps: boolean
@@ -123,6 +134,7 @@ export const GRAPHICS_PRESETS: Record<Exclude<GraphicsPreset, 'custom'>, Graphic
 
 /** Values a text setting may take. */
 export const CHOICES = {
+  operator: ['any', ...OPERATOR_IDS],
   antialiasing: ['off', 'fxaa', 'msaa'],
   shadows: ['off', 'low', 'high'],
   textureQuality: ['low', 'high'],
@@ -131,10 +143,12 @@ export const CHOICES = {
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   nickname: 'OPERATOR',
+  operator: 'any',
   mode: 'ffa',
   trainingMap: 'sector-09',
   preset: 'medium',
   ...GRAPHICS_PRESETS.medium,
+  adaptiveResolution: true,
   fog: true,
   colorGrading: true,
   brightness: 1,
@@ -173,6 +187,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   masterVolume: 0.7,
   effectsVolume: 1,
   ambienceVolume: 0.6,
+  announcerVolume: 0.8,
   showDamageNumbers: true,
   showSpeedometer: true,
   showFps: false,
@@ -196,6 +211,7 @@ export const SETTING_RANGES: Record<NumericKey, readonly [number, number, number
   masterVolume: [0, 1, 0.05],
   effectsVolume: [0, 1, 0.05],
   ambienceVolume: [0, 1, 0.05],
+  announcerVolume: [0, 1, 0.05],
   crosshairSize: [0, 24, 1],
   crosshairGap: [0, 16, 1],
   crosshairThickness: [1, 6, 1],
@@ -259,8 +275,8 @@ watch(settings, () => localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)
 
 export function resetSettings(): void {
   // Those are not in the settings menu.
-  const { nickname, mode, trainingMap } = settings
-  Object.assign(settings, structuredClone(DEFAULT_SETTINGS), { nickname, mode, trainingMap })
+  const { nickname, operator, mode, trainingMap } = settings
+  Object.assign(settings, structuredClone(DEFAULT_SETTINGS), { nickname, operator, mode, trainingMap })
 }
 
 export function applyPreset(preset: GraphicsPreset): void {

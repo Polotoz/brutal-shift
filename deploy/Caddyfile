@@ -5,6 +5,11 @@
 # A domain name turns HTTPS on by itself. `:80` serves plain HTTP under any name.
 {$SITE_ADDRESS::80} {
 	encode
+	# Not in the usual list, and three times lighter. The textures (ktx2) are already compressed.
+	@models path *.glb
+	encode @models {
+		match status 200
+	}
 
 	header {
 		-Server

@@ -27,8 +27,10 @@ try {
     if (!VIEWPOINTS[view]) throw new Error(`Unknown view. Views: ${Object.keys(VIEWPOINTS).join(', ')}`)
     const preset = parameters.get('preset')
     // Not through the stored settings, which belong to whoever uses this browser.
-    if (preset === 'low' || preset === 'medium' || preset === 'high')
-      game.applySettings({ ...toRaw(settings), ...GRAPHICS_PRESETS[preset] })
+    const values =
+      preset === 'low' || preset === 'medium' || preset === 'high' ? GRAPHICS_PRESETS[preset] : {}
+    // Pictures are only comparable at the same size.
+    game.applySettings({ ...toRaw(settings), ...values, adaptiveResolution: false })
     await game.inspect(VIEWPOINTS[view])
     document.body.dataset.view = view
     Object.assign(window, { inspect: (id: string) => game.inspect(VIEWPOINTS[id]!) })

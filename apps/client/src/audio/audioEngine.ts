@@ -6,9 +6,10 @@ export interface AudioOptions {
   masterVolume: number
   effectsVolume: number
   ambienceVolume: number
+  announcerVolume: number
 }
 
-type Bus = 'effects' | 'ambience'
+type Bus = 'effects' | 'ambience' | 'announcer'
 
 export interface PlayOptions {
   volume?: number
@@ -47,7 +48,12 @@ interface Graph {
 export class AudioEngine {
   private graph: Graph | undefined
   private samples: { sounds: Record<SoundId, Samples>; loops: Record<LoopId, Samples[]> } | undefined
-  private options: AudioOptions = { masterVolume: 0, effectsVolume: 0, ambienceVolume: 0 }
+  private options: AudioOptions = {
+    masterVolume: 0,
+    effectsVolume: 0,
+    ambienceVolume: 0,
+    announcerVolume: 0,
+  }
 
   /** Computes every sound. Takes a few tenths of a second: call it while loading. */
   prepare(): void {
@@ -83,13 +89,14 @@ export class AudioEngine {
     this.graph?.context.resume().catch((error: unknown) => console.warn('Could not resume sound.', error))
   }
 
-  configure({ masterVolume, effectsVolume, ambienceVolume }: AudioOptions): void {
-    this.options = { masterVolume, effectsVolume, ambienceVolume }
+  configure({ masterVolume, effectsVolume, ambienceVolume, announcerVolume }: AudioOptions): void {
+    this.options = { masterVolume, effectsVolume, ambienceVolume, announcerVolume }
     if (!this.graph) return
     // Squared: equal slider moves sound like equal volume changes.
     this.graph.master.gain.value = masterVolume ** 2
     this.graph.buses.effects.gain.value = effectsVolume ** 2
     this.graph.buses.ambience.gain.value = ambienceVolume ** 2
+    this.graph.buses.announcer.gain.value = announcerVolume ** 2
   }
 
   play(id: SoundId, { volume = 1, at, variation = 0, bus = 'effects' }: PlayOptions = {}): void {
@@ -188,7 +195,7 @@ export class AudioEngine {
     return {
       context,
       master,
-      buses: { effects: createBus(), ambience: createBus() },
+      buses: { effects: createBus(), ambience: createBus(), announcer: createBus() },
       sounds: mapIds(SOUND_IDS, (id) => toBuffer([sounds[id]], SAMPLE_RATE)),
       loops: mapIds(LOOP_IDS, (id) => toBuffer(loops[id], LOOP_RATE)),
     }

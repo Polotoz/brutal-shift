@@ -24,6 +24,8 @@ export interface PlayerSnapshot extends Score {
   seat: number
   /** Index in TEAMS. Always 0 without teams. */
   team: number
+  /** What the others see. Changes nothing else. */
+  operator: OperatorId
   connected: boolean
   /** Played by the server. */
   isBot: boolean
@@ -171,6 +173,16 @@ export function parseRoomCode(text: string): string | null {
 }
 
 export const MAX_NICKNAME_LENGTH = 16
+
+export const OPERATOR_IDS = ['foreman', 'diver', 'lampman'] as const
+export type OperatorId = (typeof OPERATOR_IDS)[number]
+
+/** Null for anything else than an operator, which a client may send. */
+export const parseOperator = (value: unknown): OperatorId | null =>
+  OPERATOR_IDS.find((id) => id === value) ?? null
+
+/** For whoever has no preference. */
+export const operatorOfSeat = (seat: number): OperatorId => OPERATOR_IDS[seat % OPERATOR_IDS.length]!
 
 /** Makes a displayable name out of anything a client may send. */
 export function cleanNickname(value: unknown): string {

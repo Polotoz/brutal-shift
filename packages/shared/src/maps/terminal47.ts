@@ -171,6 +171,23 @@ export const TERMINAL_47: MapDefinition = {
     { name: 'TRAIN HALL', volume: { min: [-31, -0.5, -24], max: [31, 16, 24] } },
   ],
   reflections: [-12, 4, -4],
+  rooms: [
+    {
+      id: 'terminal-47-hall',
+      volumes: [{ min: [-31, -6, -25], max: [31, 16.5, 25] }],
+      reflections: [-12, 4, -4],
+    },
+    {
+      id: 'terminal-47-west',
+      volumes: [{ min: [-53, -6, -25], max: [-31, 13.5, 25] }],
+      reflections: [-40, 4, -8],
+    },
+    {
+      id: 'terminal-47-east',
+      volumes: [{ min: [31, -6, -25], max: [53, 13.5, 25] }],
+      reflections: [40, 4, 8],
+    },
+  ],
   menuCamera: [
     { position: [-24, 7.6, 11], target: [-6, 1, -2] },
     { position: [-8, 9.4, 13], target: [3, 1, -3] },

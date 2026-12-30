@@ -90,7 +90,7 @@ describe('server messages', () => {
     Object.assign(fighter.owned, { lancer: true, foundry: true })
     Object.assign(fighter.ammo, { riveter: 200, foundry: 150 })
     const player = createPlayerState(vec3(1.5, -2.5, 3.5))
-    Object.assign(player, { velocity: vec3(-8, 0.25, 4), grounded: true, jumpHeld: true })
+    Object.assign(player, { velocity: vec3(-8, 0.25, 4), grounded: true, jumpHeld: true, lateJump: 10 })
     const status = { acknowledged: 4_000_000_000, spawns: 3, spawnYaw: 1.5, player, fighter }
     expect(decodeStatus(encodeStatus(status))).toEqual(status)
   })

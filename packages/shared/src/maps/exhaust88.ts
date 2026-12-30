@@ -191,6 +191,9 @@ export const EXHAUST_88: MapDefinition = {
     { name: 'CATWALKS', volume: { min: [-32, -2, -32], max: [32, 24, 32] } },
   ],
   reflections: [-11, 3, -7],
+  rooms: [
+    { id: 'exhaust-88', volumes: [{ min: [-33, -23, -33], max: [33, 25, 33] }], reflections: [-11, 3, -7] },
+  ],
   menuCamera: [
     { position: [-15, 8.5, -13], target: [0, 2, 0] },
     { position: [0, 11, -17], target: [0, 5, 0] },

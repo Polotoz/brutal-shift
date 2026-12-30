@@ -1,6 +1,7 @@
 import type { Vec3 } from '@brutal-shift/shared'
 import * as THREE from 'three'
 import type { FlagView } from '../networking/roomView.ts'
+import { ChangingValues } from './changingValues.ts'
 import { assemble, block, PAINT, part, post, solid, type PropMaterials } from './modelKit.ts'
 import { TEAM_COLORS } from './remotePlayers.ts'
 
@@ -11,6 +12,7 @@ const MARKER_SIZE = 0.075
 interface FlagModel {
   root: THREE.Group
   cloth: THREE.BufferGeometry
+  shape: ChangingValues
   /** Of the cloth at rest. */
   rest: Float32Array
   /** Seen through walls. */
@@ -89,17 +91,17 @@ function createFlag(color: string, materials: PropMaterials): FlagModel {
   )
   marker.scale.setScalar(MARKER_SIZE)
   marker.renderOrder = 6
-  return { root, cloth, rest: Float32Array.from(cloth.getAttribute('position').array), marker }
+  const shape = new ChangingValues(cloth.getAttribute('position') as THREE.BufferAttribute)
+  return { root, cloth, shape, rest: Float32Array.from(shape.values.array), marker }
 }
 
 /** The far end of the cloth moves the most. */
-function wave({ cloth, rest }: FlagModel, seconds: number): void {
-  const positions = cloth.getAttribute('position')
-  for (let i = 0; i < positions.count; i++) {
+function wave({ cloth, shape, rest }: FlagModel, seconds: number): void {
+  for (let i = 0; i < shape.values.count; i++) {
     const along = rest[i * 3]! / CLOTH.width
-    positions.setZ(i, rest[i * 3 + 2]! + Math.sin(seconds * 6 - along * 5) * 0.09 * along)
+    shape.values.setZ(i, rest[i * 3 + 2]! + Math.sin(seconds * 6 - along * 5) * 0.09 * along)
   }
-  positions.needsUpdate = true
+  cloth.setAttribute('position', shape.next())
 }
 
 function drawMarker(color: string): THREE.CanvasTexture {

@@ -14,12 +14,12 @@ const BONES = [
   'head',
   ...LIMBS.flatMap((limb) => [`${limb}L`, `${limb}R`] as const),
 ] as const
-type Side = 'L' | 'R'
+export type Side = 'L' | 'R'
 
 /** Weapons are larger than in the view of the player, to be recognized from afar. Gloves were modelled for it. */
 const WEAPON_SCALE = 1.15
 /** From the middle of the shoulders. */
-const WEAPON_PLACE = new THREE.Vector3(0.12, -0.17, -0.25)
+export const WEAPON_PLACE = new THREE.Vector3(0.12, -0.17, -0.25)
 /** From the grip and from the support of the weapon, before scaling. */
 const WRISTS = { R: new THREE.Vector3(0.017, -0.08, 0.19), L: new THREE.Vector3(-0.052, -0.056, 0.118) }
 const SHOULDER_HEIGHT = 1.425
@@ -31,6 +31,10 @@ const REACH = 0.4
 const LIFT = 0.3
 /** Left shoulder and left foot ahead. */
 const TORSO_TURN = -0.5
+/** Of the spring that absorbs a hit: the peak comes after a fifteenth of a second. */
+const SPRING = 15
+/** Radians. Beyond it hands no longer reach the weapon. */
+const MAX_KNOCK = 0.38
 const HIPS_TURN = -0.28
 
 const UP = new THREE.Vector3(0, 1, 0)
@@ -44,11 +48,14 @@ const ELBOWS = {
 export class OperatorPose {
   /** Holds the weapon. Turns up and down with the look. */
   readonly aim = new THREE.Group()
-  private readonly bones: Record<(typeof BONES)[number], THREE.Object3D>
+  readonly bones: Readonly<Record<(typeof BONES)[number], THREE.Object3D>>
   private phase = 0
   private stride = 0
   /** Leaning toward the right and ahead, radians. */
   private readonly lean = new THREE.Vector2()
+  /** Knocked toward the right and ahead by a hit, radians. */
+  private readonly knock = new THREE.Vector2()
+  private readonly knockSpeed = new THREE.Vector2()
   private air = 0
   private dip = 0
   private fall = 0
@@ -67,6 +74,15 @@ export class OperatorPose {
     weapon.group.scale.setScalar(WEAPON_SCALE)
     weapon.group.position.copy(WEAPON_PLACE)
     this.aim.add(weapon.group)
+  }
+
+  /** A hit that pushes toward the right and ahead. A length of 1 is as strong as it gets. */
+  strike(right: number, ahead: number): void {
+    // What one push at rest needs to reach the limit.
+    const limit = MAX_KNOCK * SPRING * Math.E
+    this.knockSpeed.x += right * limit
+    this.knockSpeed.y += ahead * limit
+    this.knockSpeed.clampLength(0, limit)
   }
 
   update(
@@ -89,6 +105,13 @@ export class OperatorPose {
     if (grounded && this.fall < 0) this.dip = Math.min(0.2, -this.fall * 0.016)
     this.fall = grounded ? 0 : velocity.y
     this.dip *= Math.exp(-7 * dt)
+    // Exact whatever the frame rate, unlike small steps.
+    const { knock, knockSpeed } = this
+    const fade = Math.exp(-SPRING * dt)
+    momentum.copy(knockSpeed).addScaledVector(knock, SPRING)
+    knock.addScaledVector(momentum, dt).multiplyScalar(fade)
+    knock.clampLength(0, MAX_KNOCK)
+    knockSpeed.addScaledVector(momentum, -SPRING * dt).multiplyScalar(fade)
     const run = Math.min(1, speed / CYCLE.runSpeed)
     this.phase += (speed * dt) / (CYCLE.walk + (CYCLE.run - CYCLE.walk) * run)
     this.phase %= 1
@@ -96,13 +119,13 @@ export class OperatorPose {
     const breath = Math.sin(this.time * 1.9) * (1 - this.stride)
     const bounce = Math.cos(this.phase * Math.PI * 4) * 0.028 * this.stride
     const low = 0.045 + this.stride * 0.05 + this.dip + (awake ? 0 : 0.1)
-    hips.position.y = 0.95 - low + bounce + breath * 0.004
+    hips.position.y = 0.95 - low + bounce + breath * 0.004 - knock.length() * 0.12
     hips.rotation.set(-this.lean.y * 0.35, HIPS_TURN * (1 - this.stride * 0.6), 0)
     const swing = Math.sin(this.phase * Math.PI * 2) * 0.09 * this.stride
     torso.rotation.set(
-      -this.lean.y * 0.65 + pitch * 0.3 + (awake ? 0 : -0.45),
+      -this.lean.y * 0.65 + pitch * 0.3 + (awake ? 0 : -0.45) - knock.y,
       TORSO_TURN - hips.rotation.y + swing,
-      -this.lean.x,
+      -this.lean.x - knock.x,
       'YXZ',
     )
     // The head looks where the player does, whatever the rest leans to.
@@ -110,11 +133,19 @@ export class OperatorPose {
     head.quaternion
       .copy(chest)
       .invert()
-      .multiply(turned.setFromEuler(look.set(pitch * 0.85 - (awake ? 0 : 0.5), 0, -this.lean.x * 0.4)))
+      .multiply(
+        turned.setFromEuler(
+          look.set(pitch * 0.85 - (awake ? 0 : 0.5) - knock.y * 0.6, 0, -this.lean.x * 0.4 - knock.x * 0.6),
+        ),
+      )
 
     const shoulders = hips.position.y - 0.95 + SHOULDER_HEIGHT
-    this.aim.position.set(this.lean.x * 0.35, shoulders + breath * 0.004, -Math.sin(this.lean.y) * 0.4)
-    this.aim.rotation.x = awake ? pitch : -0.7
+    this.aim.position.set(
+      this.lean.x * 0.35 + knock.x * 0.3,
+      shoulders + breath * 0.004,
+      -Math.sin(this.lean.y) * 0.4 - knock.y * 0.3,
+    )
+    this.aim.rotation.x = awake ? pitch + knock.length() * 0.25 : -0.7
     this.leg('L', ahead, aside, speed)
     this.leg('R', ahead, aside, speed)
     this.arm('L', support)
@@ -236,7 +267,8 @@ function orientationOf(bone: THREE.Object3D, result: THREE.Quaternion): THREE.Qu
   return result
 }
 
-function placeOf(bone: THREE.Object3D, result: THREE.Vector3): THREE.Vector3 {
+/** Place of a bone in the space of the model. */
+export function placeOf(bone: THREE.Object3D, result: THREE.Vector3): THREE.Vector3 {
   result.copy(bone.position)
   for (let node = bone.parent; isBone(node); node = node.parent) {
     result.applyQuaternion(node.quaternion).add(node.position)
@@ -246,6 +278,7 @@ function placeOf(bone: THREE.Object3D, result: THREE.Vector3): THREE.Vector3 {
 
 // Reused at every frame.
 const ORIGIN = new THREE.Vector3()
+const momentum = new THREE.Vector2()
 const look = new THREE.Euler()
 const target = new THREE.Vector3()
 const knee = new THREE.Vector3()

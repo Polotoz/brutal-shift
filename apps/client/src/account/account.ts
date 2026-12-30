@@ -59,6 +59,7 @@ export async function checkAccount(): Promise<void> {
 
 async function ask<T>(method: string, path: string, body?: object): Promise<T> {
   let response: Response
+  let text: string
   try {
     response = await fetch(`${SERVER_URL}/api${path}`, {
       method,
@@ -69,11 +70,12 @@ async function ask<T>(method: string, path: string, body?: object): Promise<T> {
       ...(body && { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(10_000),
     })
+    // The answer may also stop halfway.
+    text = await response.text()
   } catch (error) {
     console.warn('The accounts do not answer.', error)
     throw new AccountProblem(0, 'The server does not answer.')
   }
-  const text = await response.text()
   const content: unknown = text ? JSON.parse(text) : null
   if (response.ok) return content as T
   const { message } = (content ?? {}) as { message?: string }

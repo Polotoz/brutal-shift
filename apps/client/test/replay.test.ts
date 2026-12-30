@@ -27,6 +27,7 @@ const player = (seat: number, changes: Partial<PlayerSnapshot> = {}): PlayerSnap
   seat,
   team: 0,
   connected: true,
+  operator: 'diver',
   isBot: seat > 0,
   x: seat,
   y: 6.02,
@@ -105,6 +106,16 @@ describe('replay files', () => {
     expect(frames[59]!.events).toHaveLength(1)
     expect(frames[149]!.events).toEqual([{ kill: { killer: 'a', victim: 'b', weapon: 'riveter' } }])
     expect(frames[150]!.events).toEqual([{ flag: { event: 'taken', team: 0, by: 'b' } }])
+  })
+
+  it('open even when they do not say who looks like what', () => {
+    const recorder = new Recorder()
+    // As recorded by older versions.
+    const players = new Map([0, 1, 2].map((seat) => [`${seat}`, player(seat, { operator: undefined })]))
+    for (let i = 0; i < 3; i++) recorder.snapshot(room(100 + i, { players }))
+    const { header, frames } = readReplay(recorder.finish(0)!)
+    const seen = [...snapshotOf(header, frames[0]!).players.values()].map(({ operator }) => operator)
+    expect(seen).toEqual(['foreman', 'diver', 'lampman'])
   })
 
   it('start again with each match', () => {

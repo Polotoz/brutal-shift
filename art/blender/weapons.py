@@ -1,6 +1,6 @@
-"""The six weapons, the gloves of the player and the operators. Started by `pnpm weapons`, inside the Docker image of this folder.
+"""The six weapons, the gloves of the player, the operators and the props. Started by `pnpm weapons`, inside the Docker image of this folder.
 
-Usage: python weapons.py <output folder> <weapon|hands|operator> [--size 2048] [--samples 8] [--preview]
+Usage: python weapons.py <output folder> <weapon|hands|operator|prop> [--size 2048] [--samples 8] [--preview]
 """
 
 import argparse
@@ -22,6 +22,7 @@ import weapon_kit
 from weapon_kit import Gun
 
 import operators
+import props
 
 # Where each weapon sits in front of the camera, from apps/client/src/rendering/viewModel.ts: only for previews.
 REST = (0.2, 0.62, -0.215)
@@ -544,7 +545,7 @@ WEAPONS = dict(riveter=riveter, demolisher=demolisher, lancer=lancer, breacher=b
 
 parser = argparse.ArgumentParser()
 parser.add_argument('output', type=Path)
-parser.add_argument('name', choices=[*WEAPONS, 'hands', *operators.OPERATORS])
+parser.add_argument('name', choices=[*WEAPONS, 'hands', *operators.OPERATORS, *props.PROPS])
 parser.add_argument('--size', type=int, default=2048)
 parser.add_argument('--samples', type=int, default=8)
 parser.add_argument('--threads', type=int, default=3)
@@ -619,18 +620,19 @@ def save(pixels, kind):
 prepare()
 options.output.mkdir(parents=True, exist_ok=True)
 is_operator = options.name in operators.OPERATORS
-gun = operators.Suit() if is_operator else Gun()
+is_prop = options.name in props.PROPS
+gun = props.start(options.name) if is_prop else operators.Suit() if is_operator else Gun()
 if is_operator:
     operators.OPERATORS[options.name](gun)
 elif options.name == 'hands':
     hands(gun)
-else:
+elif not is_prop:
     WEAPONS[options.name](gun)
     gun.grip()
 weapon_kit.wire_materials(gun.art, 2.2 if is_operator else 1)
 log('shaped')
-if options.preview and is_operator:
-    operators.preview(options, log)
+if options.preview and (is_operator or is_prop):
+    (operators if is_operator else props).preview(options, log)
     sys.exit()
 if options.preview:
     if options.name != 'hands':

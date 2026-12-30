@@ -31,6 +31,7 @@ const clonePlayer = (state: PlayerState): PlayerState => ({
   grounded: state.grounded,
   groundNormal: { ...state.groundNormal },
   jumpHeld: state.jumpHeld,
+  lateJump: state.lateJump,
 })
 
 const cloneSituation = ({ player, fighter, projectiles }: Situation): Situation => ({

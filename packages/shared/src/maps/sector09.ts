@@ -206,6 +206,20 @@ export const SECTOR_09: MapDefinition = {
       volumes: [{ min: [-30.5, -0.5, -38], max: [30.5, 11.5, -19] }],
       reflections: [1, 3.4, -29],
     },
+    {
+      id: 'sector-09-deck',
+      volumes: [{ min: [-30.5, -0.5, 19], max: [30.5, 13.5, 38] }],
+      reflections: [-17, 7.6, 30],
+    },
+    {
+      id: 'sector-09-maintenance',
+      volumes: [
+        { min: [-25, -5.5, -3.5], max: [-14, -0.5, 15] },
+        { min: [14, -5.5, -9.5], max: [25.5, -0.5, -4.5] },
+        { min: [-3, -5.5, -27.5], max: [3, -0.5, -14] },
+      ],
+      reflections: [-19, -3.2, 0],
+    },
   ],
   reflections: [9, 4, 9],
   menuCamera: [

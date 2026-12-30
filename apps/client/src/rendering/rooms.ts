@@ -3,11 +3,23 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import type { DecalAtlas } from './decalAtlas.ts'
+import { Doorways } from './doorways.ts'
 import { RoomMaterials, RoomTextures } from './roomMaterials.ts'
 import { createTextureLoader } from './textureLoader.ts'
 
 /** Beyond this distance, in meters, bolts and rivets are smaller than a pixel or two. */
 const DETAIL_DISTANCE = 11
+/**
+ * Fills the depth buffer before the colors, so that the slow materials only run where they are seen. On integrated
+ * graphics, this saves 2 ms out of 15. A little farther than the truth: the vertices are not rounded the same way.
+ */
+const DEPTH_ONLY = new THREE.MeshBasicMaterial({
+  colorWrite: false,
+  fog: false,
+  polygonOffset: true,
+  polygonOffsetFactor: 1,
+  polygonOffsetUnits: 2,
+})
 
 interface Room {
   group: THREE.Group
@@ -15,6 +27,7 @@ interface Room {
   volumes: THREE.Box3[]
   details: { object: THREE.Object3D; bounds: THREE.Box3 }[]
   opaque: THREE.Mesh[]
+  depths: THREE.Group
 }
 
 /** The rooms of a map modelled in Blender, drawn instead of its brushes. See docs/VISUAL_PIPELINE.md. */
@@ -22,15 +35,22 @@ export class Rooms {
   readonly group = new THREE.Group()
   private readonly rooms: Room[]
   private readonly textures: RoomTextures
+  private readonly doorways: Doorways
   private hasDetail = true
 
-  private constructor(rooms: Room[], textures: RoomTextures) {
+  private constructor(rooms: Room[], textures: RoomTextures, doorways: Doorways) {
     this.rooms = rooms
+    this.doorways = doorways
     this.textures = textures
     for (const { group } of rooms) this.group.add(group)
   }
 
-  static async load(map: MapDefinition, atlas: DecalAtlas, gl: THREE.WebGLRenderer): Promise<Rooms> {
+  static async load(
+    map: MapDefinition,
+    atlas: DecalAtlas,
+    textures: RoomTextures,
+    gl: THREE.WebGLRenderer,
+  ): Promise<Rooms> {
     const definitions = map.rooms ?? []
     const loader = createTextureLoader(gl)
     try {
@@ -53,24 +73,40 @@ export class Rooms {
         }),
       )
       const names = new Set(files.flatMap(({ scene }) => meshesOf(scene).map(materialName)))
-      const textures = await RoomTextures.load(names, loader, Math.min(8, gl.capabilities.getMaxAnisotropy()))
+      await textures.load(names, loader, Math.min(8, gl.capabilities.getMaxAnisotropy()))
       return new Rooms(
         files.map(({ room, scene, lightMap }) => createRoom(room, scene, lightMap, textures, atlas)),
         textures,
+        new Doorways(map),
       )
     } finally {
       loader.dispose()
     }
   }
 
-  update(eye: THREE.Vector3): void {
-    for (const { volumes, opaque, details } of this.rooms) {
+  update(camera: THREE.PerspectiveCamera): void {
+    const eye = camera.position
+    const visible = this.doorways.visibleFrom(camera)
+    this.rooms.forEach(({ group, volumes, opaque, depths, details }, i) => {
+      group.visible = visible.has(i)
+      if (!group.visible) return
       // The room around the player first: it hides most of the others, which then cost little.
-      const order = volumes.some((volume) => volume.containsPoint(eye)) ? -1 : 0
+      const isHere = volumes.some((volume) => volume.containsPoint(eye))
+      const order = isHere ? -1 : 0
+      depths.visible = isHere
       for (const mesh of opaque) mesh.renderOrder = order
       for (const { object, bounds } of details)
         object.visible = this.hasDetail && bounds.distanceToPoint(eye) < DETAIL_DISTANCE
-    }
+    })
+  }
+
+  /** For its reflections, a room only needs itself and those next to it, without the small things. Until `update`. */
+  showAround(room: number): void {
+    this.rooms.forEach(({ group, details }, i) => {
+      group.visible =
+        i === room || this.doorways.doorways.some(({ rooms }) => rooms.includes(i) && rooms.includes(room))
+      for (const { object } of details) object.visible = false
+    })
   }
 
   /** One for each room, in the order of the map. */
@@ -93,10 +129,10 @@ export class Rooms {
       for (const mesh of meshesOf(group)) mesh.geometry.dispose()
       materials.dispose()
     }
-    this.textures.dispose()
   }
 }
 
+const isDetail = ({ name }: THREE.Object3D): boolean => name.startsWith('detail')
 const materialName = (mesh: THREE.Mesh) => (mesh.material as THREE.Material).name
 const boxOf = ({ min, max }: Volume) => new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max))
 
@@ -124,6 +160,7 @@ function createRoom(
   })
   materials.setText(atlas.texture)
   const opaque: THREE.Mesh[] = []
+  scene.updateMatrixWorld(true)
   for (const mesh of meshesOf(scene)) {
     const name = materialName(mesh)
     if (name === 'text') placeText(mesh.geometry, atlas)
@@ -133,13 +170,43 @@ function createRoom(
     if (order) mesh.renderOrder = order
     else opaque.push(mesh)
   }
-  const group = new THREE.Group().add(...scene.children)
+  const large = opaque.filter((mesh) => !isDetail(mesh) && !isDetail(mesh.parent!))
+  const depths = new THREE.Group().add(
+    ...[...Map.groupBy(large, ({ parent }) => parent).values()].map((part) => {
+      const depth = new THREE.Mesh(mergeShapes(part), DEPTH_ONLY)
+      depth.renderOrder = -2
+      return depth
+    }),
+  )
+  const group = new THREE.Group().add(...scene.children, depths)
   group.updateMatrixWorld(true)
   group.traverse((node) => (node.matrixAutoUpdate = false))
   const details = group.children
-    .filter(({ name }) => name.startsWith('detail'))
+    .filter(isDetail)
     .map((object) => ({ object, bounds: new THREE.Box3().setFromObject(object) }))
-  return { group, materials, volumes, details, opaque }
+  return { group, materials, volumes, details, opaque, depths }
+}
+
+/**
+ * Everything in one draw call: without colors, the materials do not matter. Do not merge the colors as well with
+ * `BatchedMesh`: fewer calls, but each costs more, and frames took 1.5 ms longer.
+ */
+function mergeShapes(meshes: THREE.Mesh[]): THREE.BufferGeometry {
+  const positions: number[] = []
+  const indices: number[] = []
+  const vertex = new THREE.Vector3()
+  for (const { geometry, matrixWorld } of meshes) {
+    const first = positions.length / 3
+    const { position } = geometry.attributes
+    for (let i = 0; i < position!.count; i++) {
+      const { x, y, z } = vertex.fromBufferAttribute(position!, i).applyMatrix4(matrixWorld)
+      positions.push(x, y, z)
+    }
+    for (const index of geometry.index!.array) indices.push(first + index)
+  }
+  return new THREE.BufferGeometry()
+    .setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+    .setIndex(new THREE.Uint32BufferAttribute(indices, 1))
 }
 
 /** Blender only knows the number of each text, stored in the whole part of U. See `text` in art/blender. */

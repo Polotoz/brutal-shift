@@ -1,5 +1,6 @@
 import {
   degreesToRadians,
+  OPERATOR_IDS,
   vec3,
   WEAPON_IDS,
   WEAPONS,
@@ -7,6 +8,7 @@ import {
   type MapDefinition,
 } from '@brutal-shift/shared'
 import * as THREE from 'three'
+import { AdaptiveResolution, GpuTimer } from './adaptiveResolution.ts'
 import { createArena, type Arena } from './arena.ts'
 import { CombatEffects } from './combatEffects.ts'
 import { CombatProps } from './combatProps.ts'
@@ -15,10 +17,11 @@ import { Flags } from './flags.ts'
 import { PropMaterials } from './modelKit.ts'
 import { Pipeline, type PipelineOptions } from './pipeline.ts'
 import { RemotePlayers } from './remotePlayers.ts'
+import { RoomTextures } from './roomMaterials.ts'
 import { KeyLight } from './shadowedLight.ts'
 import { setGrading } from './toneMapping.ts'
 import { ViewModel, type ViewModelOptions } from './viewModel.ts'
-import { Arsenal, OPERATORS } from './weaponModels.ts'
+import { Arsenal } from './weaponModels.ts'
 
 const MAX_PIXEL_RATIO = 2
 const FOG_COLOR = '#15181a'
@@ -29,6 +32,8 @@ const SHADOW_SIZES = { off: 0, low: 1024, high: 2048 } as const
 
 export interface GraphicsOptions extends ViewModelOptions, PipelineOptions {
   renderScale: number
+  /** Lowers the resolution of the arena when it takes too long to draw. */
+  adaptiveResolution: boolean
   brightness: number
   colorGrading: boolean
   shadows: keyof typeof SHADOW_SIZES
@@ -60,16 +65,20 @@ export class Renderer {
   private readonly gl: THREE.WebGLRenderer
   private readonly scene = new THREE.Scene()
   private readonly pipeline: Pipeline
+  private readonly timer: GpuTimer | null
+  private readonly resolution = new AdaptiveResolution()
+  private lastRender = 0
   private readonly key: KeyLight
   private stage: Stage | undefined
   private readonly props: PropMaterials
   private readonly arsenal: Arsenal
+  private readonly roomTextures = new RoomTextures()
   private readonly floorColor = new THREE.Color().setScalar(0.7)
   private options: GraphicsOptions
 
   constructor(canvas: HTMLCanvasElement, options: GraphicsOptions) {
     this.options = { ...options }
-    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
     // Counters are reset once per frame so that they include every post-processing pass.
     this.gl.info.autoReset = false
     this.scene.background = new THREE.Color(FOG_COLOR)
@@ -88,6 +97,7 @@ export class Renderer {
     this.scene.add(this.combatEffects.group, this.remotePlayers.group, this.flags.group)
 
     this.pipeline = new Pipeline(this.gl)
+    this.timer = GpuTimer.create(this.gl.getContext() as WebGL2RenderingContext)
     window.addEventListener('resize', () => this.resize())
     this.configure(options)
   }
@@ -100,7 +110,7 @@ export class Renderer {
 
   /** Everything slow that can be done while another map is on the screen. */
   loadMap(map: MapDefinition): Promise<Arena> {
-    return createArena(map, this.gl)
+    return createArena(map, this.roomTextures, this.gl)
   }
 
   /** Replaces the map on the screen at once, then waits for its shaders. */
@@ -116,11 +126,17 @@ export class Renderer {
     const generator = new THREE.PMREMGenerator(this.gl)
     // A map and its main room use the same place.
     const captures = new Map<string, THREE.WebGLRenderTarget>()
-    const [environment, ...ofRooms] = [map, ...(map.rooms ?? [])].map(({ reflections }) => {
+    const { rooms = [] } = map
+    const [environment, ...ofRooms] = [map, ...rooms].map(({ reflections }) => {
       const place = reflections.join()
       const position = new THREE.Vector3(...reflections)
-      const capture = captures.get(place) ?? generator.fromScene(this.scene, 0.02, 0.1, 100, { position })
-      captures.set(place, capture)
+      let capture = captures.get(place)
+      if (!capture) {
+        const room = rooms.findIndex((each) => each.reflections.join() === place)
+        if (room >= 0) arena.rooms.showAround(room)
+        capture = generator.fromScene(this.scene, 0.02, 0.1, 100, { position })
+        captures.set(place, capture)
+      }
       return capture.texture
     })
     arena.materials.setEnvironment(environment!)
@@ -146,6 +162,7 @@ export class Renderer {
     old.arena.rooms.group.removeFromParent()
     for (const mesh of old.arena.group.children) (mesh as THREE.Mesh).geometry.dispose()
     old.arena.materials.dispose()
+    old.arena.lettering.dispose()
   }
 
   /**
@@ -164,10 +181,11 @@ export class Renderer {
     const pose = { position: { ...position, y }, velocity: vec3(), yaw: 0, pitch: 0, grounded: true }
     this.remotePlayers.update(
       0,
-      OPERATORS.map((id, seat) => ({
+      OPERATOR_IDS.map((id, seat) => ({
         id,
         name: id,
         seat,
+        operator: id,
         team: null,
         connected: true,
         weapon: 'riveter',
@@ -228,15 +246,19 @@ export class Renderer {
   render(seconds: number, steadyLights: boolean): void {
     this.gl.info.reset()
     this.stage?.effects.update(seconds, steadyLights)
-    this.stage?.arena.rooms.update(this.camera.position)
+    this.stage?.arena.rooms.update(this.camera)
     this.key.follow(this.camera.position)
-    this.pipeline.render(this.scene, this.camera)
-    if (!this.firstPerson || !this.options.showWeapon) return
-    // Straight to the screen, without bloom: a second pass through the effects costs too much.
-    this.gl.autoClear = false
-    this.gl.clearDepth()
-    this.gl.render(this.viewModel.scene, this.viewModel.camera)
-    this.gl.autoClear = true
+    if (this.options.adaptiveResolution) {
+      const now = performance.now()
+      this.resolution.follow(now - this.lastRender)
+      this.lastRender = now
+      this.timer?.begin()
+    }
+    const hasWeapon = this.firstPerson && this.options.showWeapon
+    this.pipeline.render(this.scene, this.camera, hasWeapon ? this.viewModel : null)
+    this.timer?.end()
+    const time = this.timer?.read() ?? null
+    if (time !== null && this.resolution.add(time)) this.resizeArena()
   }
 
   /** Gives the weapon in hand the light of the place. */
@@ -260,6 +282,7 @@ export class Renderer {
       textures: memory.textures,
       textureMegabytes: textureBytes(this.scene) / 2 ** 20,
       resolution: `${size.x}x${size.y}`,
+      arenaScale: this.resolution.scale,
     }
   }
 
@@ -268,11 +291,18 @@ export class Renderer {
     const ratio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio * this.options.renderScale)
     this.gl.setPixelRatio(ratio)
     this.gl.setSize(width, height, false)
-    const size = this.gl.getDrawingBufferSize(new THREE.Vector2())
-    this.pipeline.configure(this.options, size.x, size.y)
+    this.resolution.reset()
+    this.resizeArena()
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
     this.viewModel.setAspect(width / height)
+  }
+
+  /** What is written on the screen stays sharp. */
+  private resizeArena(): void {
+    const { x, y } = this.gl.getDrawingBufferSize(new THREE.Vector2())
+    const { scale } = this.resolution
+    this.pipeline.configure(this.options, Math.round(x * scale), Math.round(y * scale))
   }
 }
 

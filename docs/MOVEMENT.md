@@ -13,6 +13,7 @@ with F2.
 | airControl         | 45      | Turning in the air with only forward or backward held, m/s²  |
 | gravity            | 22      | m/s²                                                         |
 | jumpVelocity       | 7.5     | m/s. Peak: 1.28 m, airtime: 0.68 s                           |
+| lateJumpSeconds    | 0.08    | Time to jump after running off a ledge, s                    |
 | rampLaunchSpeed    | 5       | Speed away from the ground that makes a runner take off, m/s |
 | stepHeight         | 0.35    | Highest obstacle climbed without jumping, m                  |
 | maxSlopeDegrees    | 46      | Steepest walkable slope                                      |
@@ -22,6 +23,10 @@ with F2.
 - **Acceleration** only adds speed along the desired direction, up to `groundSpeed` measured by projection. In the
   air, aiming away from the velocity therefore keeps adding speed: that is strafe jumping. There is no speed cap.
 - **Bunny hopping**: a jump on the landing tick skips friction entirely, so no speed is lost.
+- **Early jumps**: a press up to 120 ms before landing is kept, and jumps on the landing tick. Only the keyboard and mouse
+  side knows about it: the simulation receives a normal jump.
+- **Late jumps**: a jump still works `lateJumpSeconds` after the ground is gone, while the player is not going up. It never
+  adds a second jump, nor a jump on top of a pad or a blast.
 - **Ramps**: running up adds vertical speed to the jump. A fast runner flies off crests, a slow one sticks to them.
 - **Slopes** redirect velocity without changing its magnitude.
 - **Air control** rotates velocity but never adds speed and never helps reversing.

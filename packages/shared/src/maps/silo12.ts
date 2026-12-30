@@ -147,6 +147,13 @@ export const SILO_12: MapDefinition = {
     { name: 'EAST SHAFT', volume: { min: [11, -4, -11], max: [20, 18, 11] } },
   ],
   reflections: [6.5, 3, 6.5],
+  rooms: [
+    {
+      id: 'silo-12',
+      volumes: [{ min: [-20.5, -6, -20.5], max: [20.5, 18.5, 20.5] }],
+      reflections: [6.5, 3, 6.5],
+    },
+  ],
   menuCamera: [
     { position: [6.4, 3.2, 3.2], target: [-1, 5.5, -1] },
     { position: [3, 6.8, 6.4], target: [-1, 7, -2] },

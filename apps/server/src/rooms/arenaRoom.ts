@@ -10,7 +10,9 @@ import {
   encodeStatus,
   MODES,
   NETWORK,
+  operatorOfSeat,
   parseMode,
+  parseOperator,
   parseRules,
   ROOM_FULL,
   STATUS_MESSAGE,
@@ -54,6 +56,7 @@ export interface ArenaRoomOptions {
 
 interface JoinOptions {
   nickname?: unknown
+  operator?: unknown
   watch?: unknown
   /** Of an account. */
   token?: unknown
@@ -144,7 +147,8 @@ export class ArenaRoom extends Room<{ state: RoomState }> {
     // Nobody plays against themselves for the rankings.
     if ([...this.members.values()].some(({ id }) => id === account?.id)) account = null
     if (account) this.members.set(client.sessionId, account)
-    this.show(this.game.join(client.sessionId), account?.name ?? this.guestName(options?.nickname))
+    const name = account?.name ?? this.guestName(options?.nickname)
+    this.show(this.game.join(client.sessionId), name, options?.operator)
     this.showBots()
     this.sendStatus(client)
     await this.updateListing()
@@ -188,10 +192,12 @@ export class ArenaRoom extends Room<{ state: RoomState }> {
     reservedBots -= this.bots
   }
 
-  /** Makes a player visible to everyone. */
-  private show(player: ArenaPlayer, name: string): void {
+  /** Makes a player visible to everyone. `asked` is the operator sent by the client, if any. */
+  private show(player: ArenaPlayer, name: string, asked?: unknown): void {
     const record = new PlayerRecord()
-    Object.assign(record, { name, seat: player.seat, isBot: player.isBot })
+    const { seat, isBot } = player
+    const operator = parseOperator(asked) ?? operatorOfSeat(seat)
+    Object.assign(record, { name, seat, isBot, operator })
     publish(player, record)
     this.state.players.set(player.combatant.id, record)
   }

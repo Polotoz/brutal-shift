@@ -6,10 +6,11 @@ const running = process.env.BASE_URL
 /** Runs against the production build, with software rendering so that no GPU is required. */
 export default defineConfig({
   testDir: 'tests',
-  timeout: 75_000,
+  // Without a GPU, the reflections of each modelled room take 3 s: SECTOR 09 needs 30 s alone, twice that next to another test.
+  timeout: 240_000,
   fullyParallel: true,
-  // Some tests draw two arenas: a third worker starves them on eight cores without a GPU.
-  workers: 2,
+  // Without a GPU, one arena already uses every core, and some tests draw two.
+  workers: 1,
   use: {
     baseURL: running ?? 'http://localhost:4173',
     viewport: { width: 640, height: 400 },

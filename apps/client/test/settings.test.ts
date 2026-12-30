@@ -25,6 +25,11 @@ describe('graphics settings', () => {
     })
   })
 
+  it('forgets an operator that does not exist', () => {
+    expect(module.sanitizeSettings({ operator: 'diver' }).operator).toBe('diver')
+    expect(module.sanitizeSettings({ operator: 'plumber' }).operator).toBe('any')
+  })
+
   it('has presets and defaults that survive being stored', () => {
     for (const preset of ['low', 'medium', 'high'] as const) {
       const settings = { ...module.DEFAULT_SETTINGS, preset, ...module.GRAPHICS_PRESETS[preset] }

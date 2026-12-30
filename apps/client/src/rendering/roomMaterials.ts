@@ -58,18 +58,13 @@ export interface ReflectionBox {
   center: THREE.Vector3
 }
 
-/** Compressed textures shared by all the modelled rooms of a map. */
+/** Compressed textures shared by the modelled rooms of every map. Kept from one map to the next: most are the same. */
 export class RoomTextures {
-  private readonly textures: ReadonlyMap<string, THREE.CompressedTexture>
+  private readonly textures = new Map<string, THREE.CompressedTexture>()
   private readonly mipmaps = new Map<THREE.CompressedTexture, THREE.CompressedTextureMipmap[]>()
 
-  private constructor(textures: Map<string, THREE.CompressedTexture>) {
-    this.textures = textures
-    for (const texture of textures.values()) this.mipmaps.set(texture, texture.mipmaps ?? [])
-  }
-
-  /** What these materials need. */
-  static async load(names: Iterable<string>, loader: KTX2Loader, anisotropy: number): Promise<RoomTextures> {
+  /** What these materials need and no map has loaded yet. */
+  async load(names: Iterable<string>, loader: KTX2Loader, anisotropy: number): Promise<void> {
     const files = new Set<string>()
     for (const name of names) {
       const look = LOOKS[name]
@@ -80,16 +75,16 @@ export class RoomTextures {
         files.add(`${look.relief ?? name}-orm`)
       } else if (!isLamp(name) && name !== 'text') throw new Error(`Unknown material in a room: ${name}`)
     }
-    const textures = new Map<string, THREE.CompressedTexture>()
     await Promise.all(
       Array.from(files, async (file) => {
+        if (this.textures.has(file)) return
         const texture = await loader.loadAsync(`${import.meta.env.BASE_URL}assets/materials/${file}.ktx2`)
         texture.wrapS = texture.wrapT = THREE.RepeatWrapping
         texture.anisotropy = anisotropy
-        textures.set(file, texture)
+        this.textures.set(file, texture)
+        this.mipmaps.set(texture, texture.mipmaps ?? [])
       }),
     )
-    return new RoomTextures(textures)
   }
 
   get(name: string): THREE.CompressedTexture {
@@ -98,10 +93,6 @@ export class RoomTextures {
 
   setQuality(high: boolean): void {
     for (const [texture, mipmaps] of this.mipmaps) limitSize(texture, mipmaps, high)
-  }
-
-  dispose(): void {
-    for (const texture of this.textures.values()) texture.dispose()
   }
 }
 

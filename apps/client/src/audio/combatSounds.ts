@@ -12,6 +12,7 @@ import {
   type Vec3,
   type WeaponId,
 } from '@brutal-shift/shared'
+import type { AnnouncerSound } from '../core/announcer.ts'
 import type { RemotePlayer, RemoteShot } from '../networking/roomView.ts'
 import type { AudioEngine, Voice } from './audioEngine.ts'
 import type { LoopId } from './loops.ts'
@@ -161,6 +162,10 @@ export class CombatSounds {
   /** Everyone hears about the flags, wherever they are. */
   flag(isGood: boolean): void {
     this.audio.play(isGood ? 'flagGood' : 'flagBad', { volume: 0.7 })
+  }
+
+  announce(sound: AnnouncerSound): void {
+    this.audio.play(sound, { volume: 0.7, bus: 'announcer' })
   }
 
   death(): void {

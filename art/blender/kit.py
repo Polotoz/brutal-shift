@@ -7,6 +7,7 @@ and the lightmap has the same density everywhere.
 import json
 import math
 import random
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -19,6 +20,8 @@ TILES |= {'paintOchre': 1.1, 'paintRed': 1.1, 'paintGrey': 1.1, 'paintBlue': 1.1
 
 # Meters.
 CELL = 9
+# Triangles of one material in a room, above which it is worth cutting in quarters.
+WHOLE = 5000
 
 
 class Mesh:
@@ -37,6 +40,7 @@ class Kit:
         self.matrix = np.eye(4)
         self.is_detail = False
         self.split = -0.5
+        self.has_quarters = False
 
     # Placement
 
@@ -69,6 +73,10 @@ class Kit:
         world = points @ self.matrix[:3, :3].T + self.matrix[:3, 3]
         center = world.mean(0)
         name = object_name or ('hall' if center[1] > self.split else 'pit')
+        if self.has_quarters and not object_name:
+            # Large maps: what is behind the camera is not drawn.
+            name += '_east' if center[0] > 0 else '_west'
+            name += '_south' if center[2] > 0 else '_north'
         if self.is_detail:
             # In cells, which the game only draws from nearby.
             name = 'detail_' + '_'.join(str(int(v // CELL)) for v in center)
@@ -81,6 +89,24 @@ class Kit:
         mesh.light.extend(light)
         mesh.charts.extend([chart] * len(points))
 
+    def gather(self):
+        """Undoes the quarters of the materials with few triangles: one more thing to draw costs more than what is saved."""
+        quarters = [name for name in self.meshes if name.endswith(('_north', '_south'))]
+        triangles = Counter()
+        for name in quarters:
+            for material, face in zip(self.meshes[name].materials, self.meshes[name].faces):
+                triangles[material] += len(face) - 2
+        for name in quarters:
+            old = self.meshes.pop(name)
+            for material, face in zip(old.materials, old.faces):
+                first, last = face[0], face[-1] + 1
+                mesh = self.meshes.setdefault(name if triangles[material] > WHOLE else 'whole', Mesh())
+                base = len(mesh.points)
+                mesh.faces.append(tuple(range(base, base + len(face))))
+                mesh.materials.append(material)
+                for part in ('points', 'uvs', 'light', 'charts'):
+                    getattr(mesh, part).extend(getattr(old, part)[first:last])
+
     def _start(self, material):
         """Texture scale, and a random shift so that no two pieces look alike."""
         return 1 / TILES.get(material, 1), self.random.random(), self.random.random()
@@ -89,14 +115,14 @@ class Kit:
         """Flat convex polygon facing `normal`, in one chart."""
         points = [np.asarray(p, dtype=float) for p in points]
         normal = np.asarray(normal, dtype=float)
-        if np.dot(np.cross(points[1] - points[0], points[2] - points[1]), normal) < 0:
+        if np.dot(_cross(points[1] - points[0], points[2] - points[1]), normal) < 0:
             points = points[::-1]
         u, v = _axes(normal)
         if material == 'hazard':
             # Stripes follow the longest edge.
             edge = max((b - a for a, b in zip(points, points[1:] + points[:1])), key=np.linalg.norm)
             u = edge / np.linalg.norm(edge)
-            v = np.cross(normal / np.linalg.norm(normal), u)
+            v = _cross(normal / np.linalg.norm(normal), u)
         s = [float(p @ u) for p in points]
         t = [float(p @ v) for p in points]
         width, height = max(s) - min(s), max(t) - min(t)
@@ -129,7 +155,7 @@ class Kit:
 
             def add(points):
                 points = np.array(points)
-                if np.dot(np.cross(points[1] - points[0], points[2] - points[0]), normal) < 0:
+                if np.dot(_cross(points[1] - points[0], points[2] - points[0]), normal) < 0:
                     points = points[::-1]
                 light = [(float((p - corner) @ u), float((p - corner) @ v)) for p in points]
                 self.face(material, points, [(a * scale + du, b * scale + dv) for a, b in light], chart, light)
@@ -181,10 +207,10 @@ class Kit:
         z = (end - start) / length
         if abs(z @ np.asarray(up, dtype=float)) > 0.99:
             up = (1, 0, 0)
-        x = np.cross(up, z)
+        x = _cross(up, z)
         x /= np.linalg.norm(x)
         frame = np.eye(4)
-        frame[:3, 0], frame[:3, 1], frame[:3, 2], frame[:3, 3] = x, np.cross(z, x), z, start
+        frame[:3, 0], frame[:3, 1], frame[:3, 2], frame[:3, 3] = x, _cross(z, x), z, start
         before = self.matrix
         self.matrix = before @ frame
         yield length
@@ -297,10 +323,10 @@ class Kit:
             tangent = before / np.linalg.norm(before) + after / np.linalg.norm(after)
             tangent /= np.linalg.norm(tangent)
             if side is None:
-                side = np.cross(tangent, (0, 1, 0) if abs(tangent[1]) < 0.9 else (1, 0, 0))
+                side = _cross(tangent, (0, 1, 0) if abs(tangent[1]) < 0.9 else (1, 0, 0))
             side = side - tangent * (side @ tangent)
             side /= np.linalg.norm(side)
-            other = np.cross(tangent, side)
+            other = _cross(tangent, side)
             rings.append([
                 p + (side * math.cos(a) + other * math.sin(a)) * radius
                 for a in (math.tau * k / segments for k in range(segments + 1))
@@ -335,7 +361,7 @@ class Kit:
 
     def flange(self, material, radius, thickness=0.07, bolts=8):
         """Pipe joint around the local Y axis."""
-        self.cylinder(material, radius * 1.45, (-thickness, thickness), 20, 0.012)
+        self.cylinder(material, radius * 1.45, (-thickness, thickness), 20 if radius > 0.25 else 12, 0.012)
         self.bolts(radius * 1.24, thickness, bolts, radius * 0.11)
 
     def pipe(self, material, points, radius, flanges=True, bend=None):
@@ -422,13 +448,18 @@ def _rotation(angle, i, j):
     return matrix
 
 
+def _cross(a, b):
+    """Ten times faster than the one of numpy, for single vectors."""
+    return np.array([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dtype=float)
+
+
 def _axes(normal):
     """Horizontal and vertical directions of a face seen from the front."""
     if abs(normal[1]) > 0.7 * np.linalg.norm(normal):
         return np.array([1.0, 0, 0]), np.array([0, 0, -1.0 if normal[1] > 0 else 1.0])
-    u = np.cross((0, 1, 0), normal)
+    u = _cross((0, 1, 0), normal)
     u = u / np.linalg.norm(u)
-    v = np.cross(normal / np.linalg.norm(normal), u)
+    v = _cross(normal / np.linalg.norm(normal), u)
     return u, v
 
 

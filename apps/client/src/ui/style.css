@@ -95,7 +95,7 @@ button {
   display: grid;
   grid-template-rows: auto 1fr auto auto;
   gap: clamp(14px, 3vh, 34px);
-  padding: 6vh 0 0;
+  padding: 4vh 0 0;
   overflow-y: auto;
   background: linear-gradient(90deg, rgb(11 12 13 / 88%) 0, rgb(11 12 13 / 70%) 30%, transparent 58%);
 }
@@ -103,7 +103,7 @@ button {
 .menu-header,
 .menu-nav,
 .menu-problem,
-.nickname {
+.identity {
   margin-left: 6vw;
 }
 
@@ -228,6 +228,42 @@ button {
 .nickname strong {
   color: var(--white);
   font: 700 24px/1.6 var(--display);
+}
+
+.identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 28px;
+}
+
+.operators {
+  display: flex;
+  gap: 4px;
+}
+
+.operators button {
+  display: grid;
+  justify-items: center;
+  width: 82px;
+  padding: 0 0 5px;
+  border: 1px solid var(--concrete);
+  background: rgb(11 12 13 / 70%);
+  color: var(--weathered);
+  font-size: 11px;
+}
+
+.operators button:hover {
+  border-color: var(--white);
+}
+
+.operators button[aria-pressed='true'] {
+  border-color: var(--red);
+  color: var(--white);
+}
+
+.operators .any {
+  font: 900 44px/64px var(--stencil);
 }
 
 .menu-footer {

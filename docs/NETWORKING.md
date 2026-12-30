@@ -40,6 +40,7 @@ What waits for the server: damage given and received from others, deaths, items,
 - Weapons never found, shots faster than the weapon allows or without ammunition: the simulation ignores them.
 - After 300 ms without commands, the player is simulated with released keys. Nobody hangs in the air.
 - Nicknames are limited to 16 visible characters. Private rooms are only reachable with their 5-character code.
+- An unknown operator is replaced by that of the seat. It only changes what the others see.
 - Unknown modes and incomplete or impossible rules (`parseRules`): the room is not created. For an open match the client
   only names the mode, and the server chooses the map.
 - 50 rooms and 100 bots at most. From one address, 40 requests for a room each minute and 24 players at once.

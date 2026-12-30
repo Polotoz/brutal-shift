@@ -1,4 +1,10 @@
-import { WEAPON_IDS, type Vec3Tuple, type WeaponId } from '@brutal-shift/shared'
+import {
+  OPERATOR_IDS,
+  WEAPON_IDS,
+  type OperatorId,
+  type Vec3Tuple,
+  type WeaponId,
+} from '@brutal-shift/shared'
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -8,7 +14,7 @@ import { createTextureLoader, limitSize } from './textureLoader.ts'
 
 /*
  * Original weapons, modelled in art/blender/weapons.py, in meters. They point toward -Z, with the grip near the origin.
- * Operators, the players seen by others, come from operators.py. See docs/VISUAL_PIPELINE.md.
+ * Operators, the players seen by others, come from operators.py, targets and supplies from props.py. See docs/VISUAL_PIPELINE.md.
  */
 
 export interface WeaponModel {
@@ -30,22 +36,24 @@ export const WEAPON_GLOW: Record<WeaponId, string> = {
   foundry: '#ffc22e',
 }
 
-export const OPERATORS = ['foreman', 'diver', 'lampman'] as const
-export type OperatorId = (typeof OPERATORS)[number]
-
 /** What moves in the arena is not in the lightmap and must stand out. */
 const ARENA_BRIGHTNESS = 2.4
-/** Dark clothes would get lost in dark halls. */
-const OPERATOR_BRIGHTNESS = 4.2
+/** Around the feet of an operator, in the space of the model. */
+const REACH = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.9)
+/** Operators and supplies would get lost in dark halls. */
+const LOUD_BRIGHTNESS = 4.2
 const TEXTURES = ['color', 'normal', 'orm'] as const
 
 type Detail = 'near' | 'far'
-type Name = WeaponId | OperatorId | 'hands'
-/** Models which others see. */
-const FAR_NAMES = [...WEAPON_IDS, ...OPERATORS]
-const isOperator = (name: Name): boolean => OPERATORS.some((each) => each === name)
+const PROPS = ['target', 'canister', 'plate', 'crate'] as const
+export type PropName = (typeof PROPS)[number]
+type Name = WeaponId | OperatorId | PropName | 'hands'
+export type PartName = 'body' | 'slide' | 'glow'
+/** Models which stand in the arena. */
+const FAR_NAMES = [...WEAPON_IDS, ...OPERATOR_IDS, ...PROPS]
+const isWeapon = (name: Name): boolean => WEAPON_IDS.some((each) => each === name)
 
-/** Models and materials of the weapons and of the operators, shared by everyone. */
+/** Models and materials of weapons, operators and props, shared by everyone. */
 export class Arsenal {
   private readonly scenes = new Map<string, THREE.Group>()
   private readonly materials = new Map<string, THREE.MeshStandardMaterial>()
@@ -65,7 +73,7 @@ export class Arsenal {
     try {
       await Promise.all(
         [...FAR_NAMES, 'hands' as const].map(async (name) => {
-          const details: Detail[] = name === 'hands' ? ['near'] : isOperator(name) ? ['far'] : ['near', 'far']
+          const details: Detail[] = name === 'hands' ? ['near'] : isWeapon(name) ? ['near', 'far'] : ['far']
           await Promise.all([
             this.loadMaterials(name, textures, anisotropy),
             ...details.map(async (detail) => {
@@ -101,15 +109,29 @@ export class Arsenal {
     const root = clone(this.scenes.get(`${id} far`)!) as THREE.Group
     const body = this.materials.get(`${id} far`)!
     const materials = { body, slide: this.painted(id, color), glow: this.glowing(color) }
+    let skeleton: THREE.Skeleton | undefined
     for (const [name, material] of Object.entries(materials)) {
       const mesh = root.getObjectByName(name)
       if (!(mesh instanceof THREE.SkinnedMesh)) throw new Error(`The model of ${id} has no ${name}.`)
       mesh.material = material
+      // All parts have the same bones: one copy to send instead of three.
+      mesh.skeleton = skeleton ??= mesh.skeleton
       mesh.castShadow = name !== 'glow'
-      // Whatever the pose.
-      mesh.frustumCulled = false
+      // Whatever the pose, lying included. Never measured again: that would read every vertex.
+      mesh.boundingSphere = REACH.clone()
     }
     return root
+  }
+
+  partsOf(name: PropName): PartName[] {
+    const scene = this.scenes.get(`${name} far`)!
+    return (['body', 'slide', 'glow'] as const).filter((part) => scene.getObjectByName(part))
+  }
+
+  /** The lamps of someone who has just died: nobody must take a body for an opponent. */
+  turnOff(operator: THREE.Object3D): void {
+    const lamps = operator.getObjectByName('glow')
+    if (lamps instanceof THREE.SkinnedMesh) lamps.material = this.glowing('#1c1a18')
   }
 
   /** Kept: there are as many as colors of players. */
@@ -155,7 +177,7 @@ export class Arsenal {
     for (const [texture, mipmaps] of this.mipmaps) limitSize(texture, mipmaps, high)
   }
 
-  private part(name: Name, detail: Detail, part: 'body' | 'slide' | 'glow'): THREE.Object3D {
+  part(name: Name, detail: Detail, part: PartName): THREE.Mesh {
     const source = this.scenes.get(`${name} ${detail}`)!.getObjectByName(part)
     if (!(source instanceof THREE.Mesh)) throw new Error(`The model of ${name} has no ${part}.`)
     const mesh = source.clone() as THREE.Mesh
@@ -186,7 +208,7 @@ export class Arsenal {
       metalness: 1,
     })
     const far = near.clone()
-    far.color.setScalar(isOperator(name) ? OPERATOR_BRIGHTNESS : ARENA_BRIGHTNESS)
+    far.color.setScalar(isWeapon(name) || name === 'target' ? ARENA_BRIGHTNESS : LOUD_BRIGHTNESS)
     this.materials.set(`${name} near`, near).set(`${name} far`, far)
   }
 }

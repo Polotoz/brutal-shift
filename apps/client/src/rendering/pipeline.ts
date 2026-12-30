@@ -7,6 +7,12 @@ export interface PipelineOptions {
   antialiasing: 'off' | 'fxaa' | 'msaa'
 }
 
+/** What is drawn over the scene, whatever the distances. */
+export interface Overlay {
+  scene: THREE.Scene
+  camera: THREE.Camera
+}
+
 const BLOOM_LEVELS = 5
 const BLOOM_STRENGTH = 0.5
 
@@ -136,6 +142,8 @@ const FINAL = /* glsl */ `
   uniform sampler2D scene;
   uniform sampler2D occlusion;
   uniform sampler2D bloom;
+  uniform sampler2D depth;
+  uniform float hasOverlay;
   uniform vec2 texel;
   vec3 sceneAt(vec2 uv) { return texture2D(scene, uv).rgb; }
   float lumaOf(vec3 color) { float l = dot(color, vec3(0.299, 0.587, 0.114)); return l / (1.0 + l); }
@@ -162,8 +170,10 @@ const FINAL = /* glsl */ `
       color = smoothed(color);
     #endif
     #if OCCLUDE
-      // Lamps are not darkened by what stands next to them.
-      color *= mix(texture2D(occlusion, vUv).r, 1.0, smoothstep(0.8, 2.0, max(color.r, max(color.g, color.b))));
+      // Lamps are not darkened by what stands next to them, nor the overlay by what stands behind.
+      float open = max(smoothstep(0.8, 2.0, max(color.r, max(color.g, color.b))),
+        hasOverlay * step(texture2D(depth, vUv).x, 0.99999));
+      color *= mix(texture2D(occlusion, vUv).r, 1.0, open);
     #endif
     #if BLOOM
       color += texture2D(bloom, vUv).rgb * ${BLOOM_STRENGTH};
@@ -177,8 +187,8 @@ const FINAL = /* glsl */ `
 `
 
 /**
- * Draws the scene, then its effects, in as few full-screen passes as possible. When nothing needs the picture in
- * between, the scene goes straight to the screen, whose own MSAA costs less than the one of a target.
+ * Draws the scene, then its effects, in as few full-screen passes as possible. Without any, the scene goes straight to
+ * the screen. The canvas must have no MSAA of its own: it would cost up to 7 frames out of 60, and smooth nothing here.
  */
 export class Pipeline {
   private readonly gl: THREE.WebGLRenderer
@@ -192,7 +202,7 @@ export class Pipeline {
   private readonly bright = pass(BRIGHT, ['source', 'texel'])
   private readonly shrink = pass(SHRINK, ['source', 'texel'])
   private readonly grow = pass(GROW, ['source', 'texel'])
-  private readonly final = pass(FINAL, ['scene', 'occlusion', 'bloom', 'texel'], {
+  private readonly final = pass(FINAL, ['scene', 'occlusion', 'bloom', 'depth', 'hasOverlay', 'texel'], {
     FXAA: 0,
     OCCLUDE: 0,
     BLOOM: 0,
@@ -231,10 +241,11 @@ export class Pipeline {
     this.final.needsUpdate = true
   }
 
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay: Overlay | null): void {
     const { gl, picture } = this
     if (!picture) {
       gl.render(scene, camera)
+      if (overlay) this.drawOver(overlay)
       return
     }
     gl.setRenderTarget(picture)
@@ -252,6 +263,10 @@ export class Pipeline {
       )
       this.draw(this.smooth, { source: sharp.texture, depth, range }, sharp, soft)
     }
+    if (overlay) {
+      gl.setRenderTarget(picture)
+      this.drawOver(overlay)
+    }
     const [widest] = this.glows
     if (widest) {
       this.draw(this.bright, { source: picture.texture }, picture, widest)
@@ -266,13 +281,22 @@ export class Pipeline {
       scene: picture.texture,
       occlusion: soft?.texture ?? null,
       bloom: widest?.texture ?? null,
+      depth: picture.depthTexture,
+      hasOverlay: Number(overlay !== null),
     }
     this.draw(this.final, layers, picture, null)
   }
 
   private get isDirect(): boolean {
     const { bloom, ambientOcclusion, antialiasing } = this.options
-    return !bloom && !ambientOcclusion && antialiasing === 'msaa'
+    return !bloom && !ambientOcclusion && antialiasing === 'off'
+  }
+
+  private drawOver({ scene, camera }: Overlay): void {
+    this.gl.autoClear = false
+    this.gl.clearDepth()
+    this.gl.render(scene, camera)
+    this.gl.autoClear = true
   }
 
   /** `texel` always is the size of one pixel of `from`. */

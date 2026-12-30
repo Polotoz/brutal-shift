@@ -7,7 +7,8 @@ frame times, and maps in the quality of the reactor chamber. All of it is built 
 
 ## Implemented
 
-- Monorepo, tooling, tests, Docker Compose for development, production images. Nothing is deployed.
+- Monorepo, tooling, tests, Docker Compose for development, production images. Online for tests since 2026-12-30, next to
+  other sites of the owner, see [DEPLOYMENT.md](DEPLOYMENT.md).
 - 120 Hz simulation with render interpolation, shared by client and server.
 - Movement: acceleration, friction, strafe jumping, bunny hopping, air control, ramps, slopes, steps, collision.
 - Seven maps with baked lighting: SECTOR 09 and EXHAUST 88 for everyone for themselves, SILO 12 and CISTERN 26 for duels, DRYDOCK 31
@@ -55,22 +56,23 @@ frame times, and maps in the quality of the reactor chamber. All of it is built 
 
 Last full run: 2026-12-30. The lines marked (0.8.0) were not run again since.
 
-| Check                                                                                                            | Result                                                                                                                                                                      |
-| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm lint`, `pnpm typecheck`                                                                                    | Pass                                                                                                                                                                        |
-| `pnpm test`                                                                                                      | 847 of 847. Five more only concern maps with flags and are skipped for the others. The bot tests time out when something else uses the processor                            |
-| `pnpm test:e2e` against the production containers, HTTPS with a local certificate, Chromium                      | 20 of 20, in several runs, without a graphics card                                                                                                                          |
-| The six weapons: carried and fired                                                                               | Looked at frame by frame in HIGH, in Chrome on an Intel Iris Xe                                                                                                             |
-| The three operators: standing, running, strafing, in the air, aiming up and down, and in a match with seven bots | Looked at in HIGH, in Chrome on an Intel Iris Xe                                                                                                                            |
-| The seven maps: their views, and pictures from every spawn point                                                 | Looked at in HIGH, in Chrome on an Intel Iris Xe                                                                                                                            |
-| Whole matches between bots                                                                                       | CRUSHER 63: 8 with flags, 3 won by FURNACE and 5 by COOLANT, in 4 to 7 minutes. CISTERN 26: 4 duels. EXHAUST 88: 2 since bots brake at the edge, one death in ten is a fall |
-| Matches with seven bots in the seven maps, HIGH, in Chrome on an Intel Iris Xe, 1858×903                         | 56 to 60 frames per second, see [VISUAL_PIPELINE.md](VISUAL_PIPELINE.md). One match was watched until its end                                                               |
-| Compression and limits of the production web server                                                              | The 43 compressed files give back the originals. Invented addresses do not get around the limits, and the game server cannot be reached directly                            |
-| (0.8.0) Restart of the production containers                                                                     | Accounts survive it, the rest of the disk is read-only                                                                                                                      |
-| (0.8.0) `pnpm room`, from the Docker image                                                                       | The room is built again entirely                                                                                                                                            |
-| (0.8.0) Chrome on Windows, Intel Iris Xe, 1858×959, in TERMINAL 47                                               | LOW 4.8 to 7.3 ms, MEDIUM 8.2 to 9.7 ms, HIGH 16.2 to 18.0 ms per frame                                                                                                     |
-| `pnpm lan` in WSL                                                                                                | Two simulated players meet, on one computer. Windows reaches the address of WSL                                                                                             |
-| (0.8.0) Chrome on Windows, Intel Iris Xe, 1858×903, in the reactor chamber                                       | LOW 6.4 to 7.7 ms, MEDIUM 11 to 13 ms, HIGH 19 to 24 ms per frame, see [VISUAL_PIPELINE.md](VISUAL_PIPELINE.md)                                                             |
+| Check                                                                                                            | Result                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`, `pnpm typecheck`                                                                                    | Pass                                                                                                                                                                                                                       |
+| `pnpm test`                                                                                                      | 847 of 847. Five more only concern maps with flags and are skipped for the others. The bot tests time out when something else uses the processor                                                                           |
+| `pnpm test:e2e` against the production containers, HTTPS with a local certificate, Chromium                      | 20 of 20, in several runs, without a graphics card                                                                                                                                                                         |
+| The six weapons: carried and fired                                                                               | Looked at frame by frame in HIGH, in Chrome on an Intel Iris Xe                                                                                                                                                            |
+| The three operators: standing, running, strafing, in the air, aiming up and down, and in a match with seven bots | Looked at in HIGH, in Chrome on an Intel Iris Xe                                                                                                                                                                           |
+| The seven maps: their views, and pictures from every spawn point                                                 | Looked at in HIGH, in Chrome on an Intel Iris Xe                                                                                                                                                                           |
+| Whole matches between bots                                                                                       | CRUSHER 63: 8 with flags, 3 won by FURNACE and 5 by COOLANT, in 4 to 7 minutes. CISTERN 26: 4 duels. EXHAUST 88: 2 since bots brake at the edge, one death in ten is a fall                                                |
+| Matches with seven bots in the seven maps, HIGH, in Chrome on an Intel Iris Xe, 1858×903                         | 56 to 60 frames per second, see [VISUAL_PIPELINE.md](VISUAL_PIPELINE.md). One match was watched until its end                                                                                                              |
+| Compression and limits of the production web server                                                              | The 43 compressed files give back the originals. Invented addresses do not get around the limits, and the game server cannot be reached directly                                                                           |
+| (0.8.0) Restart of the production containers                                                                     | Accounts survive it, the rest of the disk is read-only                                                                                                                                                                     |
+| (0.8.0) `pnpm room`, from the Docker image                                                                       | The room is built again entirely                                                                                                                                                                                           |
+| (0.8.0) Chrome on Windows, Intel Iris Xe, 1858×959, in TERMINAL 47                                               | LOW 4.8 to 7.3 ms, MEDIUM 8.2 to 9.7 ms, HIGH 16.2 to 18.0 ms per frame                                                                                                                                                    |
+| Online, behind the web server of other sites                                                                     | Certificate, compression and limits checked: each visitor has their own, invented addresses do not help. A room with bots opened in Chrome, 51 to 55 ms of ping. Two simulated players meet by invitation (one test of 20) |
+| `pnpm lan` in WSL                                                                                                | Two simulated players meet, on one computer. Windows reaches the address of WSL                                                                                                                                            |
+| (0.8.0) Chrome on Windows, Intel Iris Xe, 1858×903, in the reactor chamber                                       | LOW 6.4 to 7.7 ms, MEDIUM 11 to 13 ms, HIGH 19 to 24 ms per frame, see [VISUAL_PIPELINE.md](VISUAL_PIPELINE.md)                                                                                                            |
 
 Pending verification:
 
@@ -83,7 +85,6 @@ Pending verification:
 - Safari on a Mac: only its engine, WebKit, was tested, on Linux.
 - Firefox beyond three tests (two players, movement, weapons), and with a real graphics card. WebKit since 0.6.0: it does not
   start on the current computer.
-- HTTPS with a real domain name.
 - LAN party from a second physical computer, and the Windows commands of [LAN_PARTY.md](LAN_PARTY.md).
 - New modes, mutators and spectators with people. TERMINAL 47 was only played by bots: 12 simulated matches, all
   ended by five captures in 3 to 8 minutes, 8 won by FURNACE and 4 by COOLANT.
@@ -124,7 +125,7 @@ See [DECISIONS.md](DECISIONS.md). The two to know: player sweeps do not use Rapi
 ## Next recommended tasks
 
 1. Playtest of 0.9: the seven modelled maps, the jumps, the announcer, and frame times on other computers.
-2. Put the game online: the owner chooses a machine and a domain name, then follows [DEPLOYMENT.md](DEPLOYMENT.md).
+2. Play online with people on different networks, before giving the address to more of them.
 3. Decide what "advanced map tooling" and "community features" should be, or drop them.
 
 ## Local development commands

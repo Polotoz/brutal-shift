@@ -1,5 +1,10 @@
 {
 	admin off
+	servers {
+		# Whose X-Forwarded-For is believed. By default nobody but this container: visitors must not choose their address.
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+		trusted_proxies_strict
+	}
 }
 
 # A domain name turns HTTPS on by itself. `:80` serves plain HTTP under any name.
@@ -32,10 +37,10 @@
 	}
 	reverse_proxy @game server:2567 {
 		# The server limits each address: visitors must not choose theirs.
-		header_up X-Real-IP {remote_host}
+		header_up X-Real-IP {client_ip}
 	}
 	reverse_proxy @socket server:2567 {
-		header_up X-Real-IP {remote_host}
+		header_up X-Real-IP {client_ip}
 	}
 
 	# Only these files have a name that changes with their content.

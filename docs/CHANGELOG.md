@@ -39,6 +39,8 @@
 - Accounts: an answer of the server that stops halfway is now reported.
 - The server stops with an explanation when its port is taken. `pnpm lan` prints the Windows commands that let other
   computers in when it runs in WSL.
+- The game can be installed next to another site, behind the web server that already holds the ports: `TRUSTED_PROXIES`, see
+  [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## 0.9.0 (2026-12-29)
 

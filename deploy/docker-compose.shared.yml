@@ -1,0 +1,14 @@
+# Added to docker-compose.yml on a machine where the web server of another site, in a container, holds ports 80 and 443.
+# Nothing is published: that server reaches the game at brutal-shift-web:80, through the Docker network `edge`.
+services:
+  web:
+    ports: !reset []
+    environment:
+      TRUSTED_PROXIES: private_ranges
+    networks:
+      default:
+      edge:
+        aliases: [brutal-shift-web]
+networks:
+  edge:
+    external: true
